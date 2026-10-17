@@ -80,12 +80,14 @@ export const ogImageUrl = (
   siteUrl: string,
   {
     title,
+    description,
     image,
     type = 'website'
   }: { title: string; description?: string; image?: string; type?: string }
 ): string => {
   const base = absoluteUrl(siteUrl, '/api/og');
-  const params = new URLSearchParams({ title, type });
+  const params = new URLSearchParams({ title, type, v: '3' });
+  if (description) params.set('description', description);
   if (image && !image.includes('/api/og?')) params.set('image', image);
   return `${base}?${params.toString()}`;
 };

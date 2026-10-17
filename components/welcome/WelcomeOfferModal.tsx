@@ -2,6 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { suppressRecallSurface } from '../../lib/assistant-overlays';
 import { WelcomeOfferRegisterForm } from './WelcomeOfferRegisterForm';
 
 interface Props {
@@ -22,9 +23,15 @@ export const WelcomeOfferModal: React.FC<Props> = ({ open, onDismiss, onComplete
     const previous = document.activeElement as HTMLElement | null;
     const oldOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
+    document.body.classList.add('lesiko-welcome-offer-open');
+    window.WhisperrSales?.close?.();
+    window.Recall?.close?.();
+    suppressRecallSurface(true);
 
     const timer = window.setTimeout(() => {
-      dialogRef.current?.querySelector<HTMLElement>(FOCUSABLE)?.focus();
+      dialogRef.current?.querySelector<HTMLElement>(FOCUSABLE)?.focus({
+        preventScroll: true,
+      });
     }, 40);
 
     const onKeyDown = (event: KeyboardEvent) => {
@@ -53,6 +60,8 @@ export const WelcomeOfferModal: React.FC<Props> = ({ open, onDismiss, onComplete
       window.clearTimeout(timer);
       document.removeEventListener('keydown', onKeyDown);
       document.body.style.overflow = oldOverflow;
+      document.body.classList.remove('lesiko-welcome-offer-open');
+      suppressRecallSurface(false);
       previous?.focus();
     };
   }, [open, onDismiss]);
@@ -75,7 +84,7 @@ export const WelcomeOfferModal: React.FC<Props> = ({ open, onDismiss, onComplete
         aria-modal="true"
         aria-labelledby="welcome-offer-title"
         aria-describedby="welcome-offer-description"
-        className="relative grid max-h-[94dvh] w-full overflow-y-auto rounded-t-2xl bg-[#FBFCF8] shadow-[0_28px_80px_rgba(20,24,15,0.30)] motion-safe:animate-scale-in sm:max-w-[920px] sm:grid-cols-[0.88fr_1.12fr] sm:overflow-hidden sm:rounded-2xl"
+        className="relative grid max-h-[calc(100dvh-0.75rem)] w-full overflow-y-auto overscroll-contain rounded-t-2xl bg-[#FBFCF8] pb-[env(safe-area-inset-bottom)] shadow-[0_28px_80px_rgba(20,24,15,0.30)] motion-safe:animate-scale-in sm:max-h-[94dvh] sm:max-w-[920px] sm:grid-cols-[0.88fr_1.12fr] sm:overflow-hidden sm:rounded-2xl sm:pb-0"
       >
         <button
           type="button"
@@ -86,30 +95,30 @@ export const WelcomeOfferModal: React.FC<Props> = ({ open, onDismiss, onComplete
           <X className="h-5 w-5" />
         </button>
 
-        <div className="relative min-h-[185px] overflow-hidden bg-[#E8E9E3] sm:min-h-[620px]">
+        <div className="relative min-h-[120px] overflow-hidden bg-[#E8E9E3] sm:min-h-[600px]">
           <img
             src="/og-still-life.jpg"
             alt=""
             className="absolute inset-0 h-full w-full object-cover object-[50%_58%]"
           />
           <div className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-brand-dark/65 to-transparent sm:h-44" />
-          <div className="absolute bottom-5 left-5 text-white sm:bottom-8 sm:left-8">
-            <p className="font-heading text-5xl font-bold tracking-[-0.04em] sm:text-7xl">10%</p>
+          <div className="absolute bottom-4 left-5 text-white sm:bottom-8 sm:left-8">
+            <p className="font-heading text-[2.75rem] font-bold leading-none tracking-[-0.04em] sm:text-7xl">10%</p>
             <p className="mt-1 text-xs font-semibold uppercase tracking-[0.18em] text-white/90">
               {t('welcomeOffer.firstPurchase')}
             </p>
           </div>
         </div>
 
-        <div className="px-6 pb-8 pt-7 sm:flex sm:min-h-[620px] sm:flex-col sm:justify-center sm:px-12 sm:py-10">
-          <div className="mb-7 pr-8">
+        <div className="px-5 pb-5 pt-5 sm:flex sm:min-h-[600px] sm:flex-col sm:justify-center sm:px-12 sm:py-8">
+          <div className="mb-5 pr-8">
             <h2
               id="welcome-offer-title"
-              className="max-w-md font-heading text-[2rem] font-bold leading-[1.08] tracking-[-0.035em] text-brand-dark sm:text-[2.65rem]"
+              className="max-w-md font-heading text-[1.7rem] font-bold leading-[1.08] tracking-[-0.035em] text-brand-dark sm:text-[2.25rem] sm:leading-[1.06]"
             >
               {t('welcomeOffer.title')}
             </h2>
-            <p id="welcome-offer-description" className="mt-4 max-w-md text-sm leading-6 text-[#5B6252] sm:text-base">
+            <p id="welcome-offer-description" className="mt-3 max-w-md text-sm leading-5 text-[#5B6252] sm:text-base sm:leading-6">
               {t('welcomeOffer.description')}
             </p>
           </div>

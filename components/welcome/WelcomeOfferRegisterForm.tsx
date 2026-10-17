@@ -72,7 +72,7 @@ export const WelcomeOfferRegisterForm: React.FC<Props> = ({ onComplete }) => {
 
   if (success) {
     return (
-      <div className="flex min-h-[310px] flex-col justify-center" aria-live="polite">
+      <div className="flex min-h-[280px] flex-col justify-center" aria-live="polite">
         <div className="mb-6 flex h-11 w-11 items-center justify-center rounded-full bg-brand-green text-brand-dark">
           <Check className="h-5 w-5" strokeWidth={2.5} />
         </div>
@@ -99,20 +99,23 @@ export const WelcomeOfferRegisterForm: React.FC<Props> = ({ onComplete }) => {
   }
 
   return (
-    <form onSubmit={submit} onFocus={noteStarted} className="space-y-4">
+    <form
+      onSubmit={submit}
+      onFocus={noteStarted}
+      className="space-y-3 [&_label]:mb-1.5"
+    >
       {error && (
         <div role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm leading-5 text-red-700">
           {error}
         </div>
       )}
       <Input
-        autoFocus
         label={t('checkout.firstName')}
         value={firstName}
         onChange={event => setFirstName(event.target.value)}
         autoComplete="given-name"
         required
-        className="h-12 rounded-xl"
+        className="h-11 rounded-xl"
       />
       <Input
         label={t('checkout.email')}
@@ -121,7 +124,7 @@ export const WelcomeOfferRegisterForm: React.FC<Props> = ({ onComplete }) => {
         onChange={event => setEmail(event.target.value)}
         autoComplete="email"
         required
-        className="h-12 rounded-xl"
+        className="h-11 rounded-xl"
       />
       <Input
         label={t('auth.password')}
@@ -131,9 +134,9 @@ export const WelcomeOfferRegisterForm: React.FC<Props> = ({ onComplete }) => {
         autoComplete="new-password"
         minLength={8}
         required
-        className="h-12 rounded-xl"
+        className="h-11 rounded-xl"
       />
-      <p className="text-[11px] leading-5 text-[#6C7364]">
+      <p className="text-[11px] leading-4 text-[#6C7364]">
         <Trans
           i18nKey="welcomeOffer.legal"
           components={{
@@ -145,12 +148,12 @@ export const WelcomeOfferRegisterForm: React.FC<Props> = ({ onComplete }) => {
       <Button
         type="submit"
         isLoading={loading}
-        className="h-12 w-full text-brand-dark"
+        className="h-11 w-full text-brand-dark"
         rightIcon={<ArrowRight className="h-4 w-4" />}
       >
         {t('welcomeOffer.createAccount')}
       </Button>
-      <p className="pt-1 text-center text-sm text-[#5B6252]">
+      <p className="text-center text-sm text-[#5B6252]">
         {t('auth.alreadyHaveAccount')}{' '}
         <Link to="/login" className="font-semibold text-brand-dark underline decoration-brand-green underline-offset-4">
           {t('auth.signIn')}

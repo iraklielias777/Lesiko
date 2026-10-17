@@ -31,6 +31,8 @@ const shareTypeFor = (path: string, type: SEOProps['type']): string => {
   if (type === 'product' || path.startsWith('/product/')) return 'product';
   if (path.startsWith('/category/')) return 'category';
   if (path.startsWith('/brand/')) return 'brand';
+  if (path === '/products') return 'shop';
+  if (path === '/brands') return 'brands';
   if (path === '/sale') return 'sale';
   if (path === '/help') return 'help';
   if (['/terms', '/privacy', '/delivery', '/returns'].includes(path)) return 'legal';

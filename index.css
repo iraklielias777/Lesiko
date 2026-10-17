@@ -41,3 +41,10 @@ body {
   -ms-overflow-style: none;
   scrollbar-width: none;
 }
+
+/* Third-party assistant frames use viewport-level stacking. Keep the welcome
+   offer as the only active surface while its dialog is open. */
+body.lesiko-welcome-offer-open iframe[src*="whisperr-recall.vercel.app"] {
+  visibility: hidden !important;
+  pointer-events: none !important;
+}

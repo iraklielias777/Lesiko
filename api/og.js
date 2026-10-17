@@ -1,5 +1,7 @@
 import sharp from 'sharp';
 import { readFile } from 'node:fs/promises';
+import React from 'react';
+import satori from 'satori';
 
 const WIDTH = 1200;
 const HEIGHT = 630;
@@ -7,6 +9,15 @@ const GREEN = '#AED136';
 const DARK = '#1A1A1A';
 const MUTED = '#66705D';
 const PAPER = '#FBFCF8';
+const FONT_DIR = new URL('../public/fonts/', import.meta.url);
+
+const fontData = Promise.all([
+  readFile(new URL('Montserrat-Bold.ttf', FONT_DIR)),
+  readFile(new URL('Inter-Regular.woff', FONT_DIR)),
+  readFile(new URL('Inter-SemiBold.woff', FONT_DIR)),
+  readFile(new URL('NotoSansGeorgian-Regular.ttf', FONT_DIR)),
+  readFile(new URL('NotoSansGeorgian-Bold.ttf', FONT_DIR)),
+]);
 
 const escapeXml = (value = '') =>
   String(value)
@@ -24,6 +35,8 @@ const displayTitle = value => {
   if (parts.length > 1 && /lesi\s*ko/i.test(parts[parts.length - 1])) parts.pop();
   return parts.join(' · ') || 'Cosmetics & More';
 };
+
+const hasGeorgian = value => /[\u10A0-\u10FF]/.test(value || '');
 
 const charWeight = char => {
   if (/\s/.test(char)) return 0.35;
@@ -87,7 +100,7 @@ const safeImageUrl = value => {
 const sizeImage = input =>
   sharp(input)
     .rotate()
-    .resize(540, HEIGHT, { fit: 'cover', position: 'attention' })
+    .resize(600, HEIGHT, { fit: 'cover', position: 'attention' })
     .png()
     .toBuffer();
 
@@ -122,6 +135,8 @@ const kindLabel = type => {
   const labels = {
     product: 'PRODUCT',
     category: 'COLLECTION',
+    shop: 'SHOP',
+    brands: 'BRANDS',
     brand: 'BRAND',
     sale: 'SALE',
     help: 'CUSTOMER CARE',
@@ -130,40 +145,151 @@ const kindLabel = type => {
   return labels[type] || 'COSMETICS & MORE';
 };
 
-const makeSvg = ({ title, type, hasImage }) => {
-  const titleLines = wrap(displayTitle(title), hasImage ? 10.8 : 18, 3);
-  const titleSize = hasImage ? (titleLines.length > 2 ? 50 : 58) : (titleLines.length > 2 ? 55 : 64);
-  const titleStart = titleLines.length > 2 ? 250 : 268;
-  const titleMarkup = titleLines
-    .map((line, index) => `<tspan x="64" dy="${index ? titleSize * 1.08 : 0}">${escapeXml(line)}</tspan>`)
-    .join('');
+const makeSvg = async ({ title, description, type }) => {
+  const [montserrat, interRegular, interSemibold, notoRegular, notoBold] = await fontData;
+  const georgian = hasGeorgian(title);
+  const rawTitle = displayTitle(title);
+  const cardTitle = type === 'website'
+    ? rawTitle.replace(/^LesiKo(?:\s*[—-])?\s*/i, '')
+    : rawTitle;
+  const supporting = clean(description, 150).split(/[.!?]/)[0];
+  const label = type === 'website'
+    ? (georgian ? 'თქვენი ყოველდღიური სილამაზის სივრცე' : 'YOUR EVERYDAY BEAUTY PLACE')
+    : kindLabel(type);
+  const titleSize = cardTitle.length > 72 ? 34 : cardTitle.length > 48 ? 40 : cardTitle.length > 32 ? 48 : 60;
+  const titleFont = georgian ? 'Noto Sans Georgian' : 'Montserrat';
+  const bodyFont = georgian ? 'Noto Sans Georgian' : 'Inter';
+  const h = React.createElement;
 
-  return Buffer.from(`
-    <svg xmlns="http://www.w3.org/2000/svg" width="${WIDTH}" height="${HEIGHT}" viewBox="0 0 ${WIDTH} ${HEIGHT}">
-      <rect width="${WIDTH}" height="${HEIGHT}" fill="${PAPER}"/>
-      <rect x="0" y="0" width="${WIDTH}" height="12" fill="${GREEN}"/>
-      ${hasImage ? '' : `
-        <rect x="900" y="0" width="300" height="${HEIGHT}" fill="${GREEN}"/>
-        <text x="1050" y="402" text-anchor="middle" font-family="Montserrat, Arial, sans-serif"
-          font-size="230" font-weight="700" fill="${DARK}" opacity="0.09">L</text>
-        <path d="M950 98h200M950 532h200" stroke="${DARK}" stroke-width="2" opacity="0.18"/>
-      `}
+  const svg = await satori(
+    h('div', {
+      style: {
+        display: 'flex',
+        width: WIDTH,
+        height: HEIGHT,
+        background: PAPER,
+        color: DARK,
+      },
+    },
+    h('div', {
+      style: {
+        display: 'flex',
+        flexDirection: 'column',
+        justifyContent: 'space-between',
+        width: 600,
+        height: HEIGHT,
+        padding: '58px 64px 36px',
+      },
+    },
+    h('div', { style: { display: 'flex', flexDirection: 'column' } },
+      h('div', {
+        style: {
+          display: 'flex',
+          alignItems: 'baseline',
+          fontFamily: 'Montserrat',
+          fontSize: 38,
+          fontWeight: 700,
+          letterSpacing: '-1.4px',
+        },
+      }, 'Lesi', h('span', { style: { color: GREEN } }, 'Ko.')),
+      h('div', {
+        style: {
+          display: 'flex',
+          alignItems: 'center',
+          marginTop: 46,
+          color: MUTED,
+          fontFamily: bodyFont,
+          fontSize: georgian ? 14 : 15,
+          fontWeight: 700,
+          letterSpacing: georgian ? '0.2px' : '2.6px',
+        },
+      },
+      h('span', {
+        style: {
+          display: 'flex',
+          width: 14,
+          height: 14,
+          marginRight: 16,
+          background: GREEN,
+        },
+      }),
+      label)),
+    h('div', {
+      style: {
+        display: 'flex',
+        flexDirection: 'column',
+        justifyContent: 'center',
+        flex: 1,
+        paddingTop: 36,
+        paddingBottom: 26,
+      },
+    },
+    h('div', {
+      style: {
+        display: 'flex',
+        fontFamily: titleFont,
+        fontSize: titleSize,
+        fontWeight: 700,
+        lineHeight: 1.04,
+        letterSpacing: georgian ? '-0.8px' : '-1.8px',
+        maxHeight: 190,
+        overflow: 'hidden',
+      },
+    }, cardTitle),
+    supporting
+      ? h('div', {
+          style: {
+            display: 'flex',
+            marginTop: 24,
+            maxWidth: 440,
+            maxHeight: 62,
+            overflow: 'hidden',
+            color: MUTED,
+            fontFamily: bodyFont,
+            fontSize: georgian ? 20 : 21,
+            fontWeight: 400,
+            lineHeight: 1.4,
+          },
+        }, supporting)
+      : null),
+    h('div', {
+      style: {
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        width: '100%',
+        paddingTop: 26,
+        borderTop: '2px solid #DDE3D3',
+        fontFamily: 'Inter',
+        fontSize: 19,
+        fontWeight: 600,
+      },
+    },
+    'lesiko.ge',
+    h('span', {
+      style: {
+        display: 'flex',
+        width: 12,
+        height: 12,
+        borderRadius: 999,
+        background: GREEN,
+      },
+    }))),
+    h('div', { style: { display: 'flex', width: 600, height: HEIGHT, background: '#EDEFE8' } })),
+    {
+      width: WIDTH,
+      height: HEIGHT,
+      fonts: [
+        { name: 'Montserrat', data: montserrat, weight: 700, style: 'normal' },
+        { name: 'Inter', data: interRegular, weight: 400, style: 'normal' },
+        { name: 'Inter', data: interSemibold, weight: 600, style: 'normal' },
+        { name: 'Noto Sans Georgian', data: notoRegular, weight: 400, style: 'normal' },
+        { name: 'Noto Sans Georgian', data: notoBold, weight: 700, style: 'normal' },
+      ],
+    },
+  );
 
-      <text x="64" y="94" font-family="Montserrat, Arial, sans-serif" font-size="38" font-weight="700"
-        letter-spacing="-1.2" fill="${DARK}">Lesi<tspan fill="${GREEN}">Ko.</tspan></text>
-      <rect x="64" y="144" width="14" height="14" fill="${GREEN}"/>
-      <text x="94" y="157" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="700"
-        letter-spacing="2.8" fill="${MUTED}">${escapeXml(kindLabel(type))}</text>
-
-      <text x="64" y="${titleStart}" font-family="Montserrat, Arial, sans-serif" font-size="${titleSize}"
-        font-weight="700" letter-spacing="-1.8" fill="${DARK}">${titleMarkup}</text>
-
-      <line x1="64" y1="548" x2="${hasImage ? 596 : 840}" y2="548" stroke="#DDE3D3" stroke-width="2"/>
-      <text x="64" y="590" font-family="Inter, Arial, sans-serif" font-size="19" font-weight="600"
-        fill="${DARK}">lesiko.ge</text>
-      <circle cx="${hasImage ? 590 : 834}" cy="583" r="6" fill="${GREEN}"/>
-    </svg>
-  `);
+  return Buffer.from(svg);
 };
 
 export default async function handler(req, res) {
@@ -176,20 +302,30 @@ export default async function handler(req, res) {
   try {
     const url = new URL(req.url || '/api/og', 'https://www.lesiko.ge');
     const title = clean(url.searchParams.get('title'), 180);
+    const description = clean(url.searchParams.get('description'), 180);
     const type = clean(url.searchParams.get('type'), 20).toLowerCase();
     const productImage = await loadImage(url.searchParams.get('image')) || await loadFallbackImage();
-    const svg = makeSvg({ title, type, hasImage: !!productImage });
+    const svg = await makeSvg({ title, description, type });
     const base = sharp(svg).png({ compressionLevel: 9, palette: true, quality: 95 });
     const png = productImage
       ? await base.composite([
-          { input: productImage, left: 660, top: 0 },
+          { input: productImage, left: 600, top: 0 },
           {
             input: Buffer.from(
-              `<svg width="540" height="630" xmlns="http://www.w3.org/2000/svg">
+              `<svg width="8" height="630" xmlns="http://www.w3.org/2000/svg">
                 <rect width="8" height="630" fill="${GREEN}"/>
               </svg>`
             ),
-            left: 652,
+            left: 596,
+            top: 0
+          },
+          {
+            input: Buffer.from(
+              `<svg width="1200" height="12" xmlns="http://www.w3.org/2000/svg">
+                <rect width="1200" height="12" fill="${GREEN}"/>
+              </svg>`
+            ),
+            left: 0,
             top: 0
           }
         ]).toBuffer()

@@ -59,17 +59,37 @@ export const DEFAULT_SEO_PAGES: SeoPages = {
   robotsExtra: '',
   verification: { google: '', bing: '', facebookDomain: '' },
   defaults: {
-    title: 'Premium Cosmetics & Skincare',
-    titleKa: 'პრემიუმ კოსმეტიკა და თავის მოვლა',
-    description: 'Discover premium skincare and cosmetics. Science-backed beauty delivered to your door.',
-    descriptionKa: 'აღმოაჩინეთ საუკეთესო კოსმეტიკური საშუალებები. მეცნიერულად დასაბუთებული სილამაზე თქვენს კარამდე.',
+    title: 'LesiKo Cosmetics & More',
+    titleKa: 'LesiKo — კოსმეტიკა და მეტი',
+    description: 'Carefully selected cosmetics, skincare, makeup, haircare and more. Trusted quality, great prices, and delivery across Georgia.',
+    descriptionKa: 'გულდასმით შერჩეული კოსმეტიკა, კანის, თმისა და სხეულის მოვლის საშუალებები. სანდო ხარისხი, სასიამოვნო ფასები და მიწოდება მთელ საქართველოში.',
     keywords: 'cosmetics, skincare, makeup, beauty, online store',
     keywordsKa: 'კოსმეტიკა, თავის მოვლა, მაკიაჟი, სილამაზე, ონლაინ მაღაზია',
     ogImage: '',
     noindex: false
   },
-  pages: {}
+  pages: {
+    home: {
+      title: 'LesiKo Cosmetics & More',
+      titleKa: 'LesiKo — კოსმეტიკა და მეტი',
+      description: 'Carefully selected cosmetics, skincare, makeup, haircare and more. Trusted quality, great prices, and delivery across Georgia.',
+      descriptionKa: 'გულდასმით შერჩეული კოსმეტიკა, კანის, თმისა და სხეულის მოვლის საშუალებები. სანდო ხარისხი, სასიამოვნო ფასები და მიწოდება მთელ საქართველოში.',
+      keywords: 'cosmetics, skincare, makeup, haircare, beauty store Georgia',
+      keywordsKa: 'კოსმეტიკა, კანის მოვლა, მაკიაჟი, თმის მოვლა, სილამაზის მაღაზია',
+      ogImage: '',
+      noindex: false
+    }
+  }
 };
+
+export interface SeoCoverage {
+  key: 'products' | 'categories' | 'brands';
+  label: string;
+  total: number;
+  customTitles: number;
+  customDescriptions: number;
+  imageReady: number;
+}
 
 const DEFAULT_PROMO: PromoContent = {
   title: "Summer Glow Essentials",
@@ -303,10 +323,43 @@ export const ContentService = {
       ...block,
       defaults: { ...DEFAULT_SEO_PAGES.defaults, ...(block.defaults || {}) },
       verification: { ...DEFAULT_SEO_PAGES.verification, ...(block.verification || {}) },
-      pages: block.pages || {}
+      pages: { ...DEFAULT_SEO_PAGES.pages, ...(block.pages || {}) }
     };
   },
   updateSeoPages: (content: SeoPages): Promise<void> => writeBlock('seo_pages', content),
+
+  getSeoCoverage: async (): Promise<SeoCoverage[]> => {
+    if (!supabase) return [];
+    const [productsResult, categoriesResult, brandsResult] = await Promise.all([
+      supabase.from('products').select('meta_title, meta_description, images'),
+      supabase.from('categories').select('meta_title, meta_description, image'),
+      supabase.from('brands').select('meta_title, meta_description, image'),
+    ]);
+    const failed = [productsResult.error, categoriesResult.error, brandsResult.error].find(Boolean);
+    if (failed) throw failed;
+
+    const filled = (value: unknown) => typeof value === 'string' && value.trim().length > 0;
+    const summarize = (
+      key: SeoCoverage['key'],
+      label: string,
+      rows: any[],
+      hasImage: (row: any) => boolean,
+    ): SeoCoverage => ({
+      key,
+      label,
+      total: rows.length,
+      customTitles: rows.filter(row => filled(row.meta_title)).length,
+      customDescriptions: rows.filter(row => filled(row.meta_description)).length,
+      imageReady: rows.filter(hasImage).length,
+    });
+
+    return [
+      summarize('products', 'Products', productsResult.data || [], row =>
+        Array.isArray(row.images) && row.images.some((image: any) => filled(image?.url))),
+      summarize('categories', 'Categories', categoriesResult.data || [], row => filled(row.image)),
+      summarize('brands', 'Brands', brandsResult.data || [], row => filled(row.image)),
+    ];
+  },
 
   getPromoContent: async (): Promise<PromoContent> => {
     const content = await rawBlock('homepage_promo');

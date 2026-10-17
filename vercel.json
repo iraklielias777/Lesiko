@@ -74,7 +74,7 @@
         {
           "type": "header",
           "key": "user-agent",
-          "value": "(?i).*(facebookexternalhit|Facebot|Twitterbot|Slackbot|Slack-ImgProxy|WhatsApp|TelegramBot|LinkedInBot|Discordbot|Pinterest|bingbot|Googlebot|Google-InspectionTool|Googlebot-Image|Storebot-Google|Baiduspider|DuckDuckBot|Applebot|Yandex|PetalBot|GPTBot|ChatGPT-User|PerplexityBot).*"
+          "value": ".*(facebookexternalhit|Facebot|Twitterbot|Slackbot|Slack-ImgProxy|WhatsApp|whatsapp|TelegramBot|LinkedInBot|Discordbot|Pinterest|bingbot|Bingbot|Googlebot|Google-InspectionTool|Googlebot-Image|Storebot-Google|Baiduspider|DuckDuckBot|Applebot|Yandex|PetalBot|GPTBot|ChatGPT-User|PerplexityBot).*"
         }
       ],
       "destination": "/api/seo?doc=render&path=/"
@@ -85,7 +85,7 @@
         {
           "type": "header",
           "key": "user-agent",
-          "value": "(?i).*(facebookexternalhit|Facebot|Twitterbot|Slackbot|Slack-ImgProxy|WhatsApp|TelegramBot|LinkedInBot|Discordbot|Pinterest|bingbot|Googlebot|Google-InspectionTool|Googlebot-Image|Storebot-Google|Baiduspider|DuckDuckBot|Applebot|Yandex|PetalBot|GPTBot|ChatGPT-User|PerplexityBot).*"
+          "value": ".*(facebookexternalhit|Facebot|Twitterbot|Slackbot|Slack-ImgProxy|WhatsApp|whatsapp|TelegramBot|LinkedInBot|Discordbot|Pinterest|bingbot|Bingbot|Googlebot|Google-InspectionTool|Googlebot-Image|Storebot-Google|Baiduspider|DuckDuckBot|Applebot|Yandex|PetalBot|GPTBot|ChatGPT-User|PerplexityBot).*"
         }
       ],
       "missing": [

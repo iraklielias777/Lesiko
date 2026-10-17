@@ -16,6 +16,33 @@ test.beforeEach(async ({ page }) => {
     localStorage.removeItem('lesiko-welcome-offer-dismissed');
     sessionStorage.removeItem('lesiko-welcome-offer-seen');
   });
+  await page.route('https://whisperr-recall.vercel.app/widget.js', route => route.fulfill({
+    status: 200,
+    contentType: 'application/javascript',
+    body: `
+      (() => {
+        const handlers = {};
+        window.__recallCloseCount = 0;
+        window.Recall = {
+          on(event, fn) { (handlers[event] ||= []).push(fn); },
+          open() { (handlers.opened || []).forEach(fn => fn()); },
+          close() {
+            window.__recallCloseCount += 1;
+            (handlers.closed || []).forEach(fn => fn());
+          }
+        };
+        const frame = document.createElement('iframe');
+        frame.src = 'https://whisperr-recall.vercel.app/widget-frame-test';
+        frame.dataset.testRecallFrame = 'true';
+        document.body.appendChild(frame);
+      })();
+    `,
+  }));
+  await page.route('https://whisperr-recall.vercel.app/widget-frame-test', route => route.fulfill({
+    status: 200,
+    contentType: 'text/html',
+    body: '<!doctype html><title>Recall test frame</title>',
+  }));
 });
 
 test('welcome offer is accessible, responsive, and snoozes after dismissal', async ({ page }) => {
@@ -24,12 +51,19 @@ test('welcome offer is accessible, responsive, and snoozes after dismissal', asy
   await waitForStorefront(page);
 
   const dialog = await openOffer(page);
+  expect(await dialog.evaluate(element => element.scrollTop)).toBe(0);
   await expect(dialog.getByRole('heading', { name: /begin your routine with 10% off/i })).toBeVisible();
   await expect(dialog.getByLabel('First Name')).toBeVisible();
   await expect(dialog.getByLabel('Email Address')).toBeVisible();
   await expect(dialog.getByLabel('Password')).toBeVisible();
   const submit = dialog.getByRole('button', { name: /Create account and unlock 10%/i });
   await expect(submit).toBeVisible();
+  await expect(page.locator('body')).toHaveClass(/lesiko-welcome-offer-open/);
+  await expect(page.locator('iframe[data-test-recall-frame]')).toHaveCSS('visibility', 'hidden');
+  const dialogBox = await dialog.boundingBox();
+  expect(dialogBox).not.toBeNull();
+  expect(dialogBox!.y + dialogBox!.height).toBeLessThanOrEqual(844);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 
   await dialog.getByLabel('First Name').fill('Nino');
   await dialog.getByLabel('Email Address').fill('nino@example.com');
@@ -44,6 +78,48 @@ test('welcome offer is accessible, responsive, and snoozes after dismissal', asy
   await expect.poll(() => page.evaluate(() =>
     Boolean(localStorage.getItem('lesiko-welcome-offer-dismissed')),
   )).toBe(true);
+});
+
+test('desktop registration panel fits without internal scrolling', async ({ page }) => {
+  await page.setViewportSize({ width: 1100, height: 760 });
+  await page.goto('/');
+  await waitForStorefront(page);
+
+  const dialog = await openOffer(page);
+  const overflow = await dialog.evaluate(element =>
+    element.scrollHeight - element.clientHeight,
+  );
+  expect(overflow).toBeLessThanOrEqual(1);
+  await expect(dialog.getByRole('button', {
+    name: /Create account and unlock 10%/i,
+  })).toBeInViewport();
+  await expect(dialog.getByRole('link', { name: 'Sign In' })).toBeInViewport();
+});
+
+test('chat and welcome offer yield to each other instead of stacking', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  await waitForStorefront(page);
+
+  const dialog = await openOffer(page);
+  await expect.poll(() => page.evaluate(() =>
+    (window as typeof window & { __recallCloseCount?: number }).__recallCloseCount,
+  )).toBeGreaterThan(0);
+
+  await page.evaluate(() => window.Recall?.open?.());
+  await expect(dialog).toHaveCount(0);
+  await expect(page.locator('body')).not.toHaveClass(/lesiko-welcome-offer-open/);
+  await expect(page.locator('iframe[data-test-recall-frame]')).not.toHaveCSS('visibility', 'hidden');
+});
+
+test('active sales adviser defers the welcome offer', async ({ page }) => {
+  await page.goto('/');
+  await waitForStorefront(page);
+  await page.evaluate(() => window.dispatchEvent(new Event('whisperr-sales:open')));
+  await page.waitForTimeout(2_600);
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await page.waitForTimeout(500);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 
 test('welcome offer is excluded from account-entry routes', async ({ page }) => {

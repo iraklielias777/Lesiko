@@ -6,9 +6,13 @@
 // line is a pass or a fail with the reason; the exit code is 1 if anything that
 // would hurt launch failed. Warnings are informational.
 
+import sharp from 'sharp';
+
 const origin = (process.argv[2] || 'https://lesiko.vercel.app').replace(/\/+$/, '');
 const PREVIEW = 'https://lesiko.vercel.app';
 const BOT = 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)';
+const FACEBOOK = 'facebookexternalhit/1.1 (+https://www.facebook.com/externalhit_uatext.php)';
+const WHATSAPP = 'WhatsApp/2.24.20 A';
 
 let failures = 0;
 const ok = (label, detail = '') => console.log(`  ✓ ${label}${detail ? ` — ${detail}` : ''}`);
@@ -20,6 +24,55 @@ const get = async (url, opts = {}) => {
   const res = await fetch(url, { redirect: 'manual', ...opts, headers: { 'user-agent': 'lesiko-verify', ...(opts.headers || {}) } });
   const body = await res.text().catch(() => '');
   return { res, body, status: res.status, header: name => res.headers.get(name) || '' };
+};
+
+const getBuffer = async (url, opts = {}) => {
+  const res = await fetch(url, {
+    redirect: 'manual',
+    ...opts,
+    headers: { 'user-agent': 'lesiko-verify', ...(opts.headers || {}) },
+  });
+  return {
+    res,
+    body: Buffer.from(await res.arrayBuffer()),
+    status: res.status,
+    header: name => res.headers.get(name) || '',
+  };
+};
+
+const decodeHtml = value => value
+  .replace(/&amp;/g, '&')
+  .replace(/&quot;/g, '"')
+  .replace(/&#39;/g, "'");
+
+const meta = (body, property) => {
+  const escaped = property.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return decodeHtml(
+    (body.match(new RegExp(`<meta (?:property|name)=\"${escaped}\" content=\"([^\"]*)\"`)) || [])[1] || '',
+  );
+};
+
+const verifySocialDocument = async (label, userAgent, path, expectedTitle) => {
+  const page = await get(`${origin}${path}`, { headers: { 'user-agent': userAgent } });
+  check(page.status === 200, `${label} ${path} answers 200`, `got ${page.status}`);
+  check(!page.body.includes('id="root"'), `${label} ${path} receives prerendered HTML`);
+  const title = meta(page.body, 'og:title');
+  const description = meta(page.body, 'og:description');
+  const image = meta(page.body, 'og:image');
+  if (expectedTitle) check(title === expectedTitle, `${label} homepage title is canonical`, title);
+  else check(title && title !== 'LesiKo Cosmetics & More', `${label} ${path} has page-specific title`, title);
+  check(description.length >= 40 && description.length <= 160, `${label} ${path} has useful share copy`, `${description.length} chars`);
+  check(image.startsWith(`${origin}/api/og?`) && image.includes('v=3'), `${label} ${path} uses versioned OG renderer`);
+
+  if (image) {
+    const card = await getBuffer(image, { headers: { 'user-agent': userAgent } });
+    const dimensions = card.status === 200 ? await sharp(card.body).metadata().catch(() => ({})) : {};
+    check(
+      card.status === 200 && dimensions.width === 1200 && dimensions.height === 630 && dimensions.format === 'png',
+      `${label} ${path} image is a 1200 × 630 PNG`,
+      `${card.status} ${dimensions.width || '?'}×${dimensions.height || '?'}`,
+    );
+  }
 };
 
 console.log(`\nVerifying ${origin}\n`);
@@ -69,11 +122,20 @@ check(legal.status === 200 && /<h1>/.test(legal.body), 'bot render of /terms has
 const legalHuman = await get(`${origin}/terms`);
 check(legalHuman.status === 200 && legalHuman.body.includes('id="root"'), 'human /terms is the storefront shell');
 
-// 5. Nothing private is indexable.
+// 5. Social crawlers must receive the page-aware renderer, not index.html.
+await verifySocialDocument('Facebook', FACEBOOK, '/', 'LesiKo Cosmetics & More');
+await verifySocialDocument('WhatsApp', WHATSAPP, '/', 'LesiKo Cosmetics & More');
+if (productPath) await verifySocialDocument('Facebook', FACEBOOK, productPath);
+const categoryPath = (locs.find(l => l.includes('/category/')) || '').replace(origin, '');
+if (categoryPath) await verifySocialDocument('WhatsApp', WHATSAPP, categoryPath);
+const brandPath = (locs.find(l => l.includes('/brand/')) || '').replace(origin, '');
+if (brandPath) await verifySocialDocument('Facebook', FACEBOOK, brandPath);
+
+// 6. Nothing private is indexable.
 const conf = await get(`${origin}/order-confirmation`, { headers: { 'user-agent': BOT } });
 check(/noindex/i.test(conf.header('x-robots-tag')) || conf.status === 404 || robots.body.includes('Disallow: /order-confirmation'), 'order confirmation kept out of the index');
 
-// 6. The preview host hands over to this origin.
+// 7. The preview host hands over to this origin.
 if (origin !== PREVIEW) {
   const preview = await get(`${PREVIEW}/`);
   const location = preview.header('location');
@@ -82,7 +144,7 @@ if (origin !== PREVIEW) {
   else warn('preview host answered unexpectedly', `${preview.status}`);
 } else warn('origin is the preview host', 'pass the real domain once it is attached');
 
-// 7. The backend is reachable from here.
+// 8. The backend is reachable from here.
 const supabase = (home.body.match(/https:\/\/[a-z0-9]+\.supabase\.co/) || [])[0];
 if (supabase) {
   const api = await get(`${supabase}/rest/v1/`);

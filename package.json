@@ -7,6 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
+    "test:social": "node --test scripts/og-card.test.mjs scripts/seo-parity.test.mjs scripts/seo-proxy.test.mjs",
     "test:whisperr": "node --test scripts/whisperr-config.test.mjs",
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui"
@@ -21,10 +22,12 @@
     "react": "18.3.1",
     "react-dom": "18.3.1",
     "react-i18next": "14.1.0",
-    "react-router-dom": "6.30.4",
+    "react-router-dom": "^7.18.4",
+    "satori": "^0.12.2",
     "zustand": "^5.0.10"
   },
   "devDependencies": {
+    "@playwright/test": "^1.55.1",
     "@types/node": "^22.14.0",
     "@types/react": "^18.3.31",
     "@types/react-dom": "^18.3.7",
@@ -33,7 +36,6 @@
     "postcss": "^8.5.26",
     "sharp": "^0.35.3",
     "tailwindcss": "^3.4.19",
-    "@playwright/test": "^1.55.1",
     "typescript": "~5.8.2",
     "vite": "^6.2.0"
   }

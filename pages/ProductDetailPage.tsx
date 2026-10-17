@@ -72,12 +72,17 @@ export const ProductDetailPage = () => {
   const rawDescription = product ? (isKa ? (product.descriptionKa || product.description) : product.description) : '';
   // Strip HTML tags for meta tags and schema
   const cleanDescription = rawDescription.replace(/<[^>]*>?/gm, '');
+  const shareDescription = cleanDescription || (product
+    ? (isKa
+        ? `აღმოაჩინეთ ${displayName} (${product.brand.name}) LesiKo-ში. შერჩეული სილამაზის პროდუქტები და მიწოდება მთელ საქართველოში.`
+        : `Shop ${displayName} by ${product.brand.name} at LesiKo. Carefully selected beauty products with delivery across Georgia.`)
+    : '');
 
   // Hooks cannot sit behind the loading and not-found returns below, so the SEO
   // copy is resolved from whatever we have and only rendered once it is real.
   const seo = useEntitySeo(product || {}, {
     title: product ? `${displayName} | ${product.brand.name}` : '',
-    description: cleanDescription,
+    description: shareDescription,
     keywords: product
       ? [product.brand.name, product.category.name, product.subCategory, ...(product.tags || [])]
           .filter(Boolean)
@@ -97,7 +102,7 @@ export const ProductDetailPage = () => {
     "@type": "Product",
     "name": displayName,
     "image": product.images.map(img => img.url),
-    "description": cleanDescription,
+    "description": shareDescription,
     "brand": {
       "@type": "Brand",
       "name": product.brand.name

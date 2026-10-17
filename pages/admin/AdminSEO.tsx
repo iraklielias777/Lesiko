@@ -5,7 +5,7 @@ import { Input } from '../../components/ui/Input';
 import { SerpPreview, SeoField } from '../../components/admin/SeoFields';
 import { useToastStore } from '../../store/toast-store';
 import { useSettingsStore } from '../../store/settings-store';
-import { ContentService, SEO_PAGE_KEYS } from '../../services/content-service';
+import { ContentService, SEO_PAGE_KEYS, type SeoCoverage } from '../../services/content-service';
 import { StorageService } from '../../services/storage-service';
 import { PageSeo, SeoPages } from '../../types';
 import { SEO_LIMITS, absoluteUrl } from '../../lib/seo';
@@ -61,15 +61,21 @@ export const AdminSEO = () => {
   const [uploading, setUploading] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [openPage, setOpenPage] = useState<string>('home');
+  const [coverage, setCoverage] = useState<SeoCoverage[]>([]);
 
   const ogFileRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    Promise.all([ContentService.getSeoPages(), ContentService.getStoreSettings()])
-      .then(([pages, stored]) => {
+    Promise.all([
+      ContentService.getSeoPages(),
+      ContentService.getStoreSettings(),
+      ContentService.getSeoCoverage(),
+    ])
+      .then(([pages, stored, entityCoverage]) => {
         setSeo(pages);
         setSiteUrl(stored.siteUrl || '');
         setOgImage(stored.ogImage || '');
+        setCoverage(entityCoverage);
       })
       .catch(() => addToast('Failed to load SEO settings', 'error'))
       .finally(() => setLoading(false));
@@ -267,11 +273,11 @@ export const AdminSEO = () => {
 
         <div>
           <label className="block text-[10px] font-bold uppercase tracking-wider mb-2 text-gray-900">
-            Default share image
+            Fallback share photo
           </label>
           <div
             onClick={() => !uploading && ogFileRef.current?.click()}
-            className="aspect-[1200/630] max-w-sm rounded-lg bg-gray-50 overflow-hidden border-2 border-dashed border-gray-200 relative group cursor-pointer hover:border-brand-green transition-all"
+            className="aspect-[600/630] max-w-[240px] rounded-xl bg-gray-50 overflow-hidden border border-dashed border-gray-300 relative group cursor-pointer hover:border-brand-green transition-colors"
           >
             {uploading ? (
               <div className="absolute inset-0 flex items-center justify-center">
@@ -287,7 +293,8 @@ export const AdminSEO = () => {
             ) : (
               <div className="w-full h-full flex flex-col items-center justify-center text-gray-400">
                 <UploadCloud className="w-8 h-8 mb-2" />
-                <span className="text-[10px] font-bold uppercase">Upload 1200 x 630</span>
+                <span className="text-[10px] font-bold uppercase">Upload portrait photo</span>
+                <span className="mt-1 text-[10px]">1200 × 1260 recommended</span>
               </div>
             )}
           </div>
@@ -297,7 +304,7 @@ export const AdminSEO = () => {
               const url = window.prompt('Enter image URL:');
               if (url) uploadOgImage(undefined, url);
             }}
-            className="max-w-sm w-full mt-2 text-[10px] font-bold text-gray-400 hover:text-brand-green flex items-center justify-center gap-1"
+            className="max-w-[240px] w-full mt-2 text-[10px] font-bold text-gray-400 hover:text-brand-green flex items-center justify-center gap-1"
           >
             <LinkIcon className="w-3 h-3" /> Fetch from URL
           </button>
@@ -313,8 +320,38 @@ export const AdminSEO = () => {
             }}
           />
           <p className="mt-2 text-[11px] text-gray-400">
-            Used whenever a page has no image of its own. This is what appears when someone shares a link on Facebook or WhatsApp.
+            This photo fills the right half of the generated Facebook and WhatsApp card. Keep the subject centred with clear space around it. Leave blank to use the LesiKo cosmetics still-life.
           </p>
+        </div>
+      </Section>
+
+      <Section
+        title="Social preview coverage"
+        hint="Products, categories and brands always receive safe generated copy; these counts show where custom copy or imagery can still improve the preview."
+      >
+        <div className="divide-y divide-gray-100">
+          {coverage.map(row => {
+            const route = row.key === 'categories' ? 'categories' : row.key;
+            return (
+              <div key={row.key} className="grid gap-3 py-4 first:pt-0 last:pb-0 sm:grid-cols-[1fr_auto] sm:items-center">
+                <div>
+                  <p className="text-sm font-semibold text-gray-900">{row.label}</p>
+                  <p className="mt-1 text-xs text-gray-500">
+                    {row.customTitles} custom titles · {row.customDescriptions} custom descriptions · {row.imageReady} image-ready
+                  </p>
+                </div>
+                <a
+                  href={`/admin/${route}`}
+                  className="text-xs font-semibold text-brand-dark underline decoration-brand-green underline-offset-4"
+                >
+                  Review {row.total}
+                </a>
+              </div>
+            );
+          })}
+          {!coverage.length && (
+            <p className="py-3 text-sm text-gray-500">Coverage data is unavailable.</p>
+          )}
         </div>
       </Section>
 
@@ -414,11 +451,14 @@ export const AdminSEO = () => {
                     </div>
 
                     <SeoField
-                      label="Share image URL"
+                      label="Share photo URL"
                       value={page.ogImage || ''}
-                      placeholder="Falls back to the default share image"
+                      placeholder="Optional right-panel photo"
                       onChange={v => patchPage(key, { ogImage: v })}
                     />
+                    <p className="-mt-3 text-[11px] text-gray-400">
+                      The generated card supplies the logo, wording and layout. This URL only replaces the photo on the right.
+                    </p>
 
                     <label className="flex items-center gap-3 text-sm text-gray-700 cursor-pointer">
                       <input

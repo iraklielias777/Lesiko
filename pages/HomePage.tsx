@@ -27,6 +27,9 @@ const headlineLines = (title: string): string[] => {
   return ['Lesiko', match[2]];
 };
 
+const SALES_WIDGET_SRC = 'https://whisperr-recall.vercel.app/sales.js';
+const SALES_WIDGET_KEY = 'wk_live_h3gcpQhCmsAQTjQ3tJQeoxAk';
+
 /**
  * The hero renders twice — a full-bleed backdrop on mobile, a right-hand panel
  * on desktop — because the two layouts are genuinely different. `display: none`
@@ -67,6 +70,18 @@ export const HomePage = () => {
   const socialLinks = [footer?.instagramUrl, footer?.facebookUrl, footer?.twitterUrl, social?.profileUrl]
     .map(link => (link || '').trim())
     .filter(Boolean);
+
+  useEffect(() => {
+    // Load Sales only after this page (and therefore its custom hero trigger)
+    // has committed. This prevents the vendor script from creating a separate
+    // floating launcher and keeps the adviser exclusive to the hero.
+    if (document.querySelector(`script[data-recall-widget="${SALES_WIDGET_KEY}"]`)) return;
+    const script = document.createElement('script');
+    script.src = SALES_WIDGET_SRC;
+    script.async = true;
+    script.dataset.recallWidget = SALES_WIDGET_KEY;
+    document.body.appendChild(script);
+  }, []);
 
   useEffect(() => {
     // Was: fetch all 240 products with every column and filter in the browser,
@@ -166,7 +181,7 @@ export const HomePage = () => {
         title={seo.title}
         description={seo.description}
         keywords={seo.keywords}
-        image={heroImage || seo.image}
+        image={seo.image}
         canonicalPath="/"
         noindex={seo.noindex}
         structuredData={structuredData}
@@ -202,16 +217,16 @@ export const HomePage = () => {
               {heroText.subtitle}
             </p>
             <div className={`flex flex-col sm:flex-row gap-3 sm:items-stretch ${reveal()}`} style={{ animationDelay: '200ms' }}>
-              <Link to={hero?.primaryLink || '/products'} className="sm:flex">
-                <Button size="lg" className="h-16 w-full px-8 shadow-[0_12px_30px_rgba(174,209,54,0.22)]">
-                  {heroText.primaryLabel}
-                </Button>
-              </Link>
               <a
                 href="/help"
                 data-whisperr-sales
                 data-language={isKa ? 'ka-GE' : 'en-US'}
                 aria-label={t('home.talkToAdviser')}
+                onClick={event => {
+                  if (window.WhisperrSales?.ready || !window.Recall?.open) return;
+                  event.preventDefault();
+                  window.Recall.open();
+                }}
                 className="group flex min-h-[4.5rem] w-full items-center gap-3 rounded-2xl border border-white/15 bg-[#181B15] p-2.5 pr-3 text-left text-white shadow-[0_14px_34px_rgba(8,11,6,0.32)] transition-[transform,background-color,box-shadow,border-color] duration-200 hover:-translate-y-0.5 hover:border-brand-green/50 hover:bg-[#20251A] hover:shadow-[0_18px_40px_rgba(8,11,6,0.40)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-green focus-visible:ring-offset-2 active:translate-y-0 sm:w-auto sm:min-w-[19rem]"
               >
                 <span className="relative h-[3.15rem] w-[3.15rem] shrink-0 overflow-hidden rounded-xl ring-1 ring-white/20 transition-transform duration-200 group-hover:scale-[1.04]">
@@ -247,6 +262,11 @@ export const HomePage = () => {
                   </span>
                 </span>
               </a>
+              <Link to={hero?.primaryLink || '/products'} className="sm:flex">
+                <Button size="lg" className="h-16 w-full px-8 shadow-[0_12px_30px_rgba(174,209,54,0.22)]">
+                  {heroText.primaryLabel}
+                </Button>
+              </Link>
             </div>
           </div>
         </div>

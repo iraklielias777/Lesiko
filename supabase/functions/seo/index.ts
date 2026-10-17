@@ -38,13 +38,27 @@ const DEFAULT_SEO: SeoPages = {
   robotsExtra: '',
   verification: {},
   defaults: {
-    title: 'Cosmetics & Skincare',
-    description: '',
-    keywords: '',
+    title: 'LesiKo Cosmetics & More',
+    titleKa: 'LesiKo — კოსმეტიკა და მეტი',
+    description: 'Carefully selected cosmetics, skincare, makeup, haircare and more. Trusted quality, great prices, and delivery across Georgia.',
+    descriptionKa: 'გულდასმით შერჩეული კოსმეტიკა, კანის, თმისა და სხეულის მოვლის საშუალებები. სანდო ხარისხი, სასიამოვნო ფასები და მიწოდება მთელ საქართველოში.',
+    keywords: 'cosmetics, skincare, makeup, haircare, beauty store Georgia',
+    keywordsKa: 'კოსმეტიკა, კანის მოვლა, მაკიაჟი, თმის მოვლა, სილამაზის მაღაზია',
     ogImage: '',
     noindex: false
   },
-  pages: {}
+  pages: {
+    home: {
+      title: 'LesiKo Cosmetics & More',
+      titleKa: 'LesiKo — კოსმეტიკა და მეტი',
+      description: 'Carefully selected cosmetics, skincare, makeup, haircare and more. Trusted quality, great prices, and delivery across Georgia.',
+      descriptionKa: 'გულდასმით შერჩეული კოსმეტიკა, კანის, თმისა და სხეულის მოვლის საშუალებები. სანდო ხარისხი, სასიამოვნო ფასები და მიწოდება მთელ საქართველოში.',
+      keywords: 'cosmetics, skincare, makeup, haircare, beauty store Georgia',
+      keywordsKa: 'კოსმეტიკა, კანის მოვლა, მაკიაჟი, თმის მოვლა, სილამაზის მაღაზია',
+      ogImage: '',
+      noindex: false
+    }
+  }
 };
 
 interface SiteConfig {
@@ -326,9 +340,15 @@ const linkList = (config: SiteConfig, links: { href: string; label: string }[]) 
         .join('')}</ul>`
     : '';
 
+const primaryProductImage = (images: unknown): string => {
+  if (!Array.isArray(images)) return '';
+  const primary = images.find((image: any) => image?.isPrimary || image?.is_primary);
+  return primary?.url || images.find((image: any) => image?.url)?.url || '';
+};
+
 const productCard = (config: SiteConfig, product: any, isKa: boolean) => {
   const name = pickLang(product.name, product.name_ka, isKa);
-  const image = Array.isArray(product.images) ? product.images[0]?.url : undefined;
+  const image = primaryProductImage(product.images);
   return [
     '<li>',
     `<a href="${escapeHtml(absolute(config, `/product/${product.slug}`))}">`,
@@ -354,6 +374,10 @@ const renderProduct = async (config: SiteConfig, slug: string, isKa: boolean): P
   const brandName = data.brands?.name || '';
   const categoryLabel = pickLang(data.categories?.label, data.categories?.label_ka, isKa);
   const images: string[] = Array.isArray(data.images) ? data.images.map((i: any) => i.url).filter(Boolean) : [];
+  const primaryImage = primaryProductImage(data.images);
+  const generatedDescription = description || (isKa
+    ? `აღმოაჩინეთ ${name}${brandName ? ` (${brandName})` : ''} LesiKo-ში. შერჩეული სილამაზის პროდუქტები და მიწოდება მთელ საქართველოში.`
+    : `Shop ${name}${brandName ? ` by ${brandName}` : ''} at LesiKo. Carefully selected beauty products with delivery across Georgia.`);
   const canonicalPath = `/product/${data.slug}`;
 
   const seo = resolveEntitySeo(
@@ -370,9 +394,9 @@ const renderProduct = async (config: SiteConfig, slug: string, isKa: boolean): P
       storeName: config.storeName,
       ogImage: config.ogImage,
       generatedTitle: brandName ? `${name} | ${brandName}` : name,
-      generatedDescription: description,
+      generatedDescription,
       generatedKeywords: [brandName, categoryLabel, ...(data.tags || [])].filter(Boolean).join(', '),
-      image: images[0]
+      image: primaryImage
     }
   );
 
@@ -382,7 +406,7 @@ const renderProduct = async (config: SiteConfig, slug: string, isKa: boolean): P
       '@type': 'Product',
       name,
       image: images,
-      description,
+      description: generatedDescription,
       brand: brandName ? { '@type': 'Brand', name: brandName } : undefined,
       sku: data.id,
       offers: {
@@ -422,12 +446,12 @@ const renderProduct = async (config: SiteConfig, slug: string, isKa: boolean): P
   ];
 
   const body = [
-    images[0] ? `<img src="${escapeHtml(images[0])}" alt="${escapeHtml(name)}" width="600" />` : '',
+    primaryImage ? `<img src="${escapeHtml(primaryImage)}" alt="${escapeHtml(name)}" width="600" />` : '',
     brandName
       ? `<p><a href="${escapeHtml(absolute(config, `/brand/${data.brands.slug}`))}">${escapeHtml(brandName)}</a></p>`
       : '',
     `<p><strong>${escapeHtml(String(data.price))} ${escapeHtml(config.currency)}</strong></p>`,
-    `<p>${escapeHtml(description)}</p>`,
+    `<p>${escapeHtml(generatedDescription)}</p>`,
     data.categories?.slug
       ? linkList(config, [{ href: `/category/${data.categories.slug}`, label: categoryLabel }])
       : ''
@@ -485,7 +509,9 @@ const renderListing = async (
         metaKeywords: category.meta_keywords
       };
     }
-    generatedDescription = `Shop ${heading} at ${config.storeName}.`;
+    generatedDescription = isKa
+      ? `შეიძინეთ ${heading} LesiKo-ში. გულდასმით შერჩეული პროდუქტები და მიწოდება მთელ საქართველოში.`
+      : `Shop ${heading} at LesiKo. Carefully selected beauty products with delivery across Georgia.`;
   } else if (opts.brandSlug) {
     const { data: brand } = await db
       .from('brands')
@@ -496,7 +522,9 @@ const renderListing = async (
 
     heading = brand.name;
     entityImage = brand.image || '';
-    generatedDescription = brand.description || `Shop the ${brand.name} range at ${config.storeName}.`;
+    generatedDescription = brand.description || (isKa
+      ? `აღმოაჩინეთ ${brand.name}-ის პროდუქტები LesiKo-ში. სანდო ხარისხი, სასიამოვნო ფასები და მიწოდება მთელ საქართველოში.`
+      : `Shop ${brand.name} beauty products at LesiKo. Trusted quality, great prices, and delivery across Georgia.`);
     query = query.eq('brands.slug', opts.brandSlug);
     entity = {
       metaTitle: brand.meta_title,
@@ -513,7 +541,7 @@ const renderListing = async (
 
   const { data: products } = await query;
   const rows = products || [];
-  const firstProductImage = Array.isArray(rows[0]?.images) ? rows[0].images[0]?.url || '' : '';
+  const firstProductImage = primaryProductImage(rows[0]?.images);
 
   const hasEntity = Object.values(entity).some(Boolean) || !!heading;
   const seo = hasEntity
@@ -566,19 +594,15 @@ const renderStatic = async (
   });
 
   if (pageKey === 'home') {
-    const [{ data: categories }, { data: products }, { data: hero }] = await Promise.all([
+    const [{ data: categories }, { data: products }] = await Promise.all([
       db.from('categories').select('slug, label, label_ka').order('position'),
       // Trending first, then newest — the same fallback the storefront rail
       // uses, so a catalogue with nothing flagged still renders a list.
       db.from('products').select('slug, name, name_ka, price, images')
         .order('is_trending', { ascending: false })
         .order('created_at', { ascending: false })
-        .limit(12),
-      db.from('site_content').select('content').eq('key', 'homepage_hero').maybeSingle()
+        .limit(12)
     ]);
-    const heroImage = hero?.content?.image || '';
-    const firstProductImage = Array.isArray(products?.[0]?.images) ? products?.[0]?.images?.[0]?.url || '' : '';
-    if (!seo.image) seo.image = heroImage || firstProductImage || undefined;
 
     const schema = {
       '@context': 'https://schema.org',
@@ -740,6 +764,8 @@ const shareTypeFor = (rendered: Rendered): string => {
   if (rendered.ogType === 'product' || path.startsWith('/product/')) return 'product';
   if (path.startsWith('/category/')) return 'category';
   if (path.startsWith('/brand/')) return 'brand';
+  if (path === '/products') return 'shop';
+  if (path === '/brands') return 'brands';
   if (path === '/sale') return 'sale';
   if (path === '/help') return 'help';
   if (LEGAL_KEYS.some(key => path === `/${key}`)) return 'legal';
@@ -749,7 +775,9 @@ const shareTypeFor = (rendered: Rendered): string => {
 const shareImageUrl = (config: SiteConfig, rendered: Rendered): string => {
   const params = new URLSearchParams({
     title: rendered.seo.title,
-    type: shareTypeFor(rendered)
+    description: rendered.seo.description,
+    type: shareTypeFor(rendered),
+    v: '3'
   });
   if (rendered.seo.image && !rendered.seo.image.includes('/api/og?')) {
     params.set('image', rendered.seo.image);

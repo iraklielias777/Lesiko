@@ -3,6 +3,10 @@ import { useTranslation } from 'react-i18next';
 import { useAuthStore } from '../../store/auth-store';
 import { ensureRecall, identifyRecall } from '../../lib/recall';
 import { track } from '../../lib/analytics';
+import {
+  setAssistantSurfaceOpen,
+  suppressRecallSurface,
+} from '../../lib/assistant-overlays';
 
 const SALES_EVENTS = [
   ['whisperr-sales:ready', 'sales_adviser_ready'],
@@ -21,6 +25,33 @@ export const RecallWidget = () => {
   }, [i18n.language]);
 
   useEffect(() => {
+    const bindRecallEvents = () => {
+      if (!window.Recall?.on || window.__lesikoRecallEventsBound) return false;
+      window.__lesikoRecallEventsBound = true;
+      window.Recall.on('opened', () => {
+        window.WhisperrSales?.close?.();
+        setAssistantSurfaceOpen('sales-adviser', false);
+        suppressRecallSurface(false);
+        setAssistantSurfaceOpen('recall-chat', true);
+      });
+      window.Recall.on('closed', () => {
+        setAssistantSurfaceOpen('recall-chat', false);
+      });
+      return true;
+    };
+
+    if (bindRecallEvents()) return;
+    const timer = window.setInterval(() => {
+      if (bindRecallEvents()) window.clearInterval(timer);
+    }, 200);
+    const timeout = window.setTimeout(() => window.clearInterval(timer), 8000);
+    return () => {
+      window.clearInterval(timer);
+      window.clearTimeout(timeout);
+    };
+  }, []);
+
+  useEffect(() => {
     if (!isAuthenticated) return;
     ensureRecall(i18n.language);
     const script = document.querySelector('script[data-recall-widget]');
@@ -35,7 +66,18 @@ export const RecallWidget = () => {
 
   useEffect(() => {
     const cleanups = SALES_EVENTS.map(([browserEvent, analyticsEvent]) => {
-      const listener = () => track(analyticsEvent);
+      const listener = () => {
+        track(analyticsEvent);
+        if (browserEvent === 'whisperr-sales:open') {
+          window.Recall?.close?.();
+          setAssistantSurfaceOpen('recall-chat', false);
+          suppressRecallSurface(true);
+          setAssistantSurfaceOpen('sales-adviser', true);
+        } else if (browserEvent === 'whisperr-sales:close') {
+          setAssistantSurfaceOpen('sales-adviser', false);
+          suppressRecallSurface(false);
+        }
+      };
       window.addEventListener(browserEvent, listener);
       return () => window.removeEventListener(browserEvent, listener);
     });

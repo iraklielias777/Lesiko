@@ -14,7 +14,6 @@ import { categoryLabel, findSub, subLabelBySlug } from '../lib/taxonomy';
 import { BrandService } from '../services/brand-service';
 import { Brand } from '../types';
 import { useEntitySeo, usePageSeo, useSiteUrl } from '../lib/use-seo';
-import { useSettingsStore } from '../store/settings-store';
 import { track } from '../lib/analytics';
 import { CARD_SIZES } from '../lib/product-image';
 import { thumbSrc, thumbSrcSet } from '../lib/image-url';
@@ -91,7 +90,6 @@ export const ProductListingPage = () => {
   const routeContext: RouteContext = { slug, isSalePage, isBrandPage };
 
   const [brand, setBrand] = useState<Brand | undefined>();
-  const storeName = useSettingsStore(s => s.settings.storeName);
   
   const [results, setResults] = useState<SearchResults>({
     products: [],
@@ -255,9 +253,16 @@ export const ProductListingPage = () => {
 
   const pageKey = isSalePage ? 'sale' : isBrandPage ? 'brands' : 'products';
   const pageSeo = usePageSeo(pageKey, { title, description: `${title}.` });
+  const entityFallbackDescription = i18n.language === 'ka'
+    ? (isBrandPage
+        ? `აღმოაჩინეთ ${title}-ის პროდუქტები LesiKo-ში. სანდო ხარისხი, სასიამოვნო ფასები და მიწოდება მთელ საქართველოში.`
+        : `შეიძინეთ ${title} LesiKo-ში. გულდასმით შერჩეული პროდუქტები და მიწოდება მთელ საქართველოში.`)
+    : (isBrandPage
+        ? `Shop ${title} beauty products at LesiKo. Trusted quality, great prices, and delivery across Georgia.`
+        : `Shop ${title} at LesiKo. Carefully selected beauty products with delivery across Georgia.`);
   const entitySeo = useEntitySeo(seoEntity || {}, {
     title,
-    description: (isBrandPage ? brand?.description : '') || `Browse ${title} at ${storeName}.`,
+    description: (isBrandPage ? brand?.description : '') || entityFallbackDescription,
     keywords: [
       ...(filters.categories || []),
       ...(filters.subCategories || []),

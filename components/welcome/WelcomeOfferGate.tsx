@@ -10,6 +10,7 @@ import {
   snoozeWelcomeOffer,
   welcomeOfferMayShow,
 } from '../../lib/welcome-offer';
+import { ASSISTANT_SURFACE_STATE_EVENT } from '../../lib/assistant-overlays';
 import { WelcomeOfferModal } from './WelcomeOfferModal';
 
 const EXCLUDED = [
@@ -33,12 +34,24 @@ export const WelcomeOfferGate = () => {
   const cartOpen = useCartStore(s => s.isOpen);
   const quickViewOpen = useUIStore(s => s.isQuickViewOpen);
   const [open, setOpen] = useState(false);
+  const [assistantOpen, setAssistantOpen] = useState(false);
 
   const allowed =
     !isAuthenticated
     && !cartOpen
     && !quickViewOpen
+    && !assistantOpen
     && routeAllowsOffer(pathname);
+
+  useEffect(() => {
+    const onAssistantState = (event: Event) => {
+      const active = (event as CustomEvent<{ active?: boolean }>).detail?.active === true;
+      setAssistantOpen(active);
+      if (active) setOpen(false);
+    };
+    window.addEventListener(ASSISTANT_SURFACE_STATE_EVENT, onAssistantState);
+    return () => window.removeEventListener(ASSISTANT_SURFACE_STATE_EVENT, onAssistantState);
+  }, []);
 
   const show = useCallback(() => {
     if (!allowed || !welcomeOfferMayShow()) return;

@@ -18,6 +18,7 @@ export type RecallOrderContext = {
 
 type RecallApi = {
   open?: () => void;
+  close?: () => void;
   setContext?: (context: RecallOrderContext) => void;
   identify?: (token: string) => void;
   purchase?: (order: { orderId: string; total: number; currency: string }) => void;
@@ -28,6 +29,12 @@ declare global {
   interface Window {
     Recall?: RecallApi;
     __recallWidgetLoaded?: boolean;
+    __lesikoRecallEventsBound?: boolean;
+    WhisperrSales?: {
+      open?: () => void;
+      close?: () => void;
+      ready?: boolean;
+    };
   }
 }
 
