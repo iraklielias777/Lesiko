@@ -77,6 +77,7 @@ test('hero adviser CTA becomes ready and opens Recall Sales in English', async (
   )).toHaveCount(1);
   await expect(trigger).toContainText('Powered by');
   await expect(trigger).toContainText('Whisperr');
+  await expect(trigger.locator('[data-adviser-status]')).toHaveCount(1);
   const avatar = trigger.locator('img');
   await expect(avatar).toHaveAttribute('src', '/lesiko-ai-beauty-adviser.webp');
   await expect.poll(() => avatar.evaluate(image => (image as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
@@ -98,9 +99,29 @@ test('hero adviser CTA carries Georgian call language', async ({ page }) => {
   await page.goto('/?lang=ka');
   await waitForStorefront(page);
 
-  const trigger = page.getByRole('link', { name: 'ესაუბრეთ სილამაზის კონსულტანტს' });
+  const trigger = page.getByRole('link', { name: 'ესაუბრეთ კონსულტანტს' });
   await expect(trigger).toBeVisible();
   await expect(trigger).toHaveAttribute('data-language', 'ka-GE');
+
+  const title = trigger.locator('[data-adviser-title]');
+  const hint = trigger.locator('[data-adviser-hint]');
+  const lineCount = (locator: ReturnType<typeof trigger.locator>) => locator.evaluate(node => {
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    return [...range.getClientRects()].filter(rect => rect.width > 0).length;
+  });
+
+  for (const width of [390, 1280]) {
+    await page.setViewportSize({ width, height: 844 });
+    await expect(title).toHaveCSS('white-space', 'nowrap');
+    await expect(hint).toHaveCSS('white-space', 'nowrap');
+    await expect.poll(() => lineCount(title)).toBe(1);
+    await expect.poll(() => lineCount(hint)).toBe(1);
+    await expect(trigger.locator('[data-adviser-status]')).toHaveCount(1);
+    await expect(trigger.locator('[data-adviser-hint] [class*="rounded-full"]')).toHaveCount(0);
+    await expect.poll(() => title.evaluate(node => node.scrollWidth <= node.clientWidth + 1)).toBe(true);
+    await expect.poll(async () => trigger.evaluate(node => Math.round(node.getBoundingClientRect().height))).toBe(72);
+  }
 });
 
 test('sales widget is not loaded away from the homepage', async ({ page }) => {

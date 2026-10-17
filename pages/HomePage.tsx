@@ -227,34 +227,52 @@ export const HomePage = () => {
                   event.preventDefault();
                   window.Recall.open();
                 }}
-                className="group flex min-h-[4.5rem] w-full items-center gap-3 rounded-2xl border border-white/15 bg-[#181B15] p-2.5 pr-3 text-left text-white shadow-[0_14px_34px_rgba(8,11,6,0.32)] transition-[transform,background-color,box-shadow,border-color] duration-200 hover:-translate-y-0.5 hover:border-brand-green/50 hover:bg-[#20251A] hover:shadow-[0_18px_40px_rgba(8,11,6,0.40)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-green focus-visible:ring-offset-2 active:translate-y-0 sm:w-auto sm:min-w-[19rem]"
+                className={`group flex h-[4.5rem] w-full items-center gap-2.5 rounded-2xl border border-white/15 bg-[#181B15] p-2 pr-2.5 text-left text-white shadow-[0_14px_34px_rgba(8,11,6,0.32)] transition-[transform,background-color,box-shadow,border-color] duration-200 hover:-translate-y-0.5 hover:border-brand-green/50 hover:bg-[#20251A] hover:shadow-[0_18px_40px_rgba(8,11,6,0.40)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-green focus-visible:ring-offset-2 active:translate-y-0 sm:w-max sm:gap-3 sm:p-2.5 sm:pr-3 ${isKa ? 'sm:min-w-[23.5rem]' : 'sm:min-w-[19rem]'}`}
               >
-                <span className="relative h-[3.15rem] w-[3.15rem] shrink-0 overflow-hidden rounded-xl ring-1 ring-white/20 transition-transform duration-200 group-hover:scale-[1.04]">
-                  <img
-                    src="/lesiko-ai-beauty-adviser.webp"
-                    alt=""
-                    width="50"
-                    height="50"
-                    className="h-full w-full object-cover"
-                    loading="eager"
-                    decoding="async"
-                  />
+                <span className="relative h-12 w-12 shrink-0 sm:h-[3.15rem] sm:w-[3.15rem]">
+                  <span className="block h-full w-full overflow-hidden rounded-xl ring-1 ring-white/20 transition-transform duration-200 group-hover:scale-[1.04]">
+                    <img
+                      src="/lesiko-ai-beauty-adviser.webp"
+                      alt=""
+                      width="50"
+                      height="50"
+                      className="h-full w-full object-cover"
+                      loading="eager"
+                      decoding="async"
+                    />
+                  </span>
                   <span
-                    className="absolute bottom-1 right-1 h-2.5 w-2.5 rounded-full border-2 border-[#181B15] bg-brand-green"
+                    data-adviser-status
+                    className="pointer-events-none absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-[#181B15] bg-brand-green"
                     aria-hidden="true"
                   />
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block text-[13px] font-bold leading-[1.25] tracking-[-0.01em]">
+                  <span
+                    data-adviser-title
+                    className={`block whitespace-nowrap font-bold leading-none tracking-[-0.01em] ${
+                      isKa ? 'text-[12px] sm:text-[13px]' : 'text-[13px]'
+                    }`}
+                  >
                     {t('home.talkToAdviser')}
                   </span>
-                  <span className="mt-1 flex items-center gap-1.5 text-[9px] font-semibold uppercase tracking-[0.13em] text-[#B9C1AE]">
-                    <span className="h-1.5 w-1.5 rounded-full bg-brand-green" aria-hidden="true" />
+                  <span
+                    data-adviser-hint
+                    className={`mt-1.5 block whitespace-nowrap font-semibold text-[#B9C1AE] ${
+                      isKa
+                        ? 'text-[8px] tracking-[0.02em]'
+                        : 'text-[9px] uppercase tracking-[0.13em]'
+                    }`}
+                  >
                     {t('home.adviserHint')}
                   </span>
                 </span>
-                <span className="shrink-0 border-l border-white/10 pl-3 text-right">
-                  <span className="block text-[7px] font-semibold uppercase tracking-[0.14em] text-[#89917F]">
+                <span data-adviser-brand className="shrink-0 border-l border-white/10 pl-2 text-right sm:pl-3">
+                  <span
+                    className={`block font-semibold text-[#89917F] ${
+                      isKa ? 'text-[7px] tracking-[0.04em]' : 'text-[7px] uppercase tracking-[0.14em]'
+                    }`}
+                  >
                     {t('home.poweredBy')}
                   </span>
                   <span className="mt-0.5 block text-[10px] font-bold tracking-[-0.01em] text-white">
