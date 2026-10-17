@@ -12,6 +12,7 @@ import { Toaster } from './components/ui/Toaster';
 import { useSettingsStore } from './store/settings-store';
 import { AuthBootstrap } from './components/auth/AuthBootstrap';
 import { RecallWidget } from './components/recall/RecallWidget';
+import { WelcomeOfferGate } from './components/welcome/WelcomeOfferGate';
 
 // The three routes a shopper actually lands on stay in the entry chunk;
 // splitting them would only add a round trip to the first paint.
@@ -241,6 +242,7 @@ const App = () => {
                         <Header />
                         <CartDrawer />
                         <QuickViewModal />
+                        <WelcomeOfferGate />
                         <main className="flex-grow">
                           <Suspense fallback={<RouteFallback />}>
                             <Routes>

@@ -229,6 +229,8 @@ class RepriceError extends Error {
  */
 const repriceOrder = async (orderId: string): Promise<{
   subtotal: number;
+  discountAmount: number;
+  discountCode?: string;
   shipping: number;
   tax: number;
   total: number;
@@ -321,16 +323,27 @@ const repriceOrder = async (orderId: string): Promise<{
   }
   shipping = Math.round(shipping * 100) / 100;
 
-  const tax = Math.round(subtotal * settings.taxRate * 100) / 100;
-  const total = Math.round((subtotal + shipping + tax) * 100) / 100;
-
-  const { error: orderError } = await admin
-    .from('orders')
-    .update({ subtotal, shipping, tax, total })
-    .eq('id', orderId);
+  const { data: pricedRows, error: orderError } = await admin.rpc(
+    'price_order_with_welcome_offer',
+    {
+      p_order_id: orderId,
+      p_subtotal: subtotal,
+      p_shipping: shipping,
+      p_tax_rate: settings.taxRate,
+    },
+  );
   if (orderError) throw orderError;
+  const priced = Array.isArray(pricedRows) ? pricedRows[0] : pricedRows;
+  if (!priced) throw new Error('Order pricing did not return a result');
 
-  return { subtotal, shipping, tax, total };
+  return {
+    subtotal: Number(priced.subtotal),
+    discountAmount: Number(priced.discount_amount || 0),
+    discountCode: priced.discount_code || undefined,
+    shipping: Number(priced.shipping),
+    tax: Number(priced.tax),
+    total: Number(priced.total),
+  };
 };
 
 const parseBody = async (req: Request): Promise<Record<string, unknown>> => {
@@ -399,7 +412,14 @@ const createToken = async (req: Request): Promise<Response> => {
     }, 503);
   }
 
-  let priced: { subtotal: number; shipping: number; tax: number; total: number };
+  let priced: {
+    subtotal: number;
+    discountAmount: number;
+    discountCode?: string;
+    shipping: number;
+    tax: number;
+    total: number;
+  };
   try {
     priced = await repriceOrder(orderId);
   } catch (err) {
@@ -489,6 +509,8 @@ const createToken = async (req: Request): Promise<Response> => {
     currency,
     total: priced.total,
     subtotal: priced.subtotal,
+    discountAmount: priced.discountAmount,
+    discountCode: priced.discountCode,
     shipping: priced.shipping,
     tax: priced.tax,
   });
@@ -702,7 +724,8 @@ const applyCallback = async (
 
 const ORDER_DETAIL_SELECT = `
   id, order_number, customer_name, customer_email, shipping_address,
-  payment_status, status, subtotal, shipping, tax, total, created_at,
+  user_id, payment_status, status, subtotal, discount_code, discount_amount,
+  shipping, tax, total, created_at,
   flitt_order_id, flitt_payment_id, shipping_quote, qs_order_id, qs_order_no,
   qs_status, qs_tracking_url, qs_dispatched_at, qs_webhook_at,
   order_items (id, product_id, product_name, variant_name, quantity, price, products (slug, images))
@@ -712,10 +735,13 @@ const serializeOrder = (order: any) => ({
   id: order.id,
   orderNumber: order.order_number,
   customerName: order.customer_name,
+  userId: order.user_id || undefined,
   shippingAddress: order.shipping_address,
   paymentStatus: order.payment_status,
   status: order.status,
   subtotal: Number(order.subtotal),
+  discountCode: order.discount_code || undefined,
+  discountAmount: Number(order.discount_amount || 0),
   shipping: Number(order.shipping),
   tax: Number(order.tax),
   total: Number(order.total),

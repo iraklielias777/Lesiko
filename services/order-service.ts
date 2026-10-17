@@ -26,12 +26,15 @@ const mapItem = (item: any): CartItem => ({
 const mapOrder = (o: any): Order => ({
     id: o.id,
     orderNumber: o.order_number,
+    userId: o.user_id || undefined,
     customerName: o.customer_name,
     shippingAddress: o.shipping_address,
     items: (o.order_items || []).map(mapItem),
     paymentStatus: o.payment_status,
     status: o.status,
     subtotal: Number(o.subtotal),
+    discountCode: o.discount_code || undefined,
+    discountAmount: Number(o.discount_amount || 0),
     shipping: Number(o.shipping),
     tax: Number(o.tax),
     total: Number(o.total),
@@ -62,13 +65,16 @@ export const OrderService = {
         return (data || []).map(mapOrder);
     },
 
-    getOrdersByUser: async (email: string): Promise<Order[]> => {
+    getOrdersByUser: async (email: string, userId?: string): Promise<Order[]> => {
         if (!supabase) return [];
-        const { data, error } = await supabase
+        let query = supabase
             .from('orders')
             .select(ORDER_SELECT)
-            .ilike('customer_email', email)
             .order('created_at', { ascending: false });
+        query = userId
+            ? query.or(`user_id.eq.${userId},customer_email.ilike.${email}`)
+            : query.ilike('customer_email', email);
+        const { data, error } = await query;
 
         if (error) {
             console.error('Error fetching orders:', error);
@@ -100,7 +106,17 @@ export const OrderService = {
      * abuse throttle, and hands back the id and the guest token the
      * confirmation page polls with. See migration 0019.
      */
-    createOrder: async (order: Order): Promise<{ orderId: string; publicToken: string }> => {
+    createOrder: async (order: Order): Promise<{
+        orderId: string;
+        publicToken: string;
+        orderNumber: string;
+        subtotal: number;
+        discountAmount: number;
+        discountCode?: string;
+        shipping: number;
+        tax: number;
+        total: number;
+    }> => {
         if (!supabase) throw new Error('Supabase not initialized');
 
         const { data, error } = await supabase.rpc('create_pending_order', {
@@ -132,7 +148,17 @@ export const OrderService = {
         if (!row?.order_id || !row?.public_token) {
             throw new Error('Could not create the order');
         }
-        return { orderId: row.order_id, publicToken: row.public_token };
+        return {
+            orderId: row.order_id,
+            publicToken: row.public_token,
+            orderNumber: row.order_number || order.orderNumber,
+            subtotal: Number(row.subtotal ?? order.subtotal),
+            discountAmount: Number(row.discount_amount || 0),
+            discountCode: row.discount_code || undefined,
+            shipping: Number(row.shipping ?? order.shipping),
+            tax: Number(row.tax ?? order.tax),
+            total: Number(row.total ?? order.total),
+        };
     },
 
     updateStatus: async (orderId: string, status: Order['status']): Promise<void> => {

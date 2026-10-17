@@ -1,0 +1,161 @@
+import React, { useRef, useState } from 'react';
+import { ArrowRight, Check } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { useTranslation, Trans } from 'react-i18next';
+import { AuthService } from '../../services/auth-service';
+import { useAuthStore } from '../../store/auth-store';
+import { Button } from '../ui/Button';
+import { Input } from '../ui/Input';
+import { track } from '../../lib/analytics';
+import { WhisperrEvents } from '../../whisperr-events';
+
+interface Props {
+  onComplete: () => void;
+}
+
+type SuccessState = 'signed-in' | 'confirm-email' | null;
+
+export const WelcomeOfferRegisterForm: React.FC<Props> = ({ onComplete }) => {
+  const { t } = useTranslation();
+  const login = useAuthStore(s => s.login);
+  const [firstName, setFirstName] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [success, setSuccess] = useState<SuccessState>(null);
+  const started = useRef(false);
+
+  const noteStarted = () => {
+    if (started.current) return;
+    started.current = true;
+    track('welcome_offer_register_started', { offer: 'WELCOME10' });
+  };
+
+  const submit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setError('');
+    if (password.length < 8) {
+      setError(t('auth.passwordTooShort'));
+      return;
+    }
+    setLoading(true);
+    try {
+      const result = await AuthService.register({
+        firstName: firstName.trim(),
+        lastName: '',
+        email: email.trim(),
+        password,
+      });
+      if (result.hasSession) {
+        login(result.user);
+        WhisperrEvents.accountCreated({
+          accountCreationDate: result.user.createdAt ?? null,
+          skinType: result.user.skinType ?? null,
+        });
+        track('welcome_offer_registration_succeeded', { offer: 'WELCOME10' });
+        setSuccess('signed-in');
+      } else {
+        WhisperrEvents.accountAwaitingEmailConfirmation({
+          confirmationRequired: true,
+          registrationOutcome: 'awaiting_email_confirmation',
+        });
+        track('welcome_offer_confirmation_required', { offer: 'WELCOME10' });
+        setSuccess('confirm-email');
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t('auth.registerFailed'));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  if (success) {
+    return (
+      <div className="flex min-h-[310px] flex-col justify-center" aria-live="polite">
+        <div className="mb-6 flex h-11 w-11 items-center justify-center rounded-full bg-brand-green text-brand-dark">
+          <Check className="h-5 w-5" strokeWidth={2.5} />
+        </div>
+        <h3 className="font-heading text-2xl font-bold tracking-[-0.025em] text-brand-dark">
+          {success === 'signed-in'
+            ? t('welcomeOffer.successTitle')
+            : t('auth.checkEmailTitle')}
+        </h3>
+        <p className="mt-3 max-w-sm text-sm leading-6 text-[#5B6252]">
+          {success === 'signed-in'
+            ? t('welcomeOffer.successBody')
+            : t('auth.checkEmailBody', { email })}
+        </p>
+        <Button
+          type="button"
+          onClick={onComplete}
+          className="mt-8 w-full text-brand-dark"
+          rightIcon={<ArrowRight className="h-4 w-4" />}
+        >
+          {t('welcomeOffer.startShopping')}
+        </Button>
+      </div>
+    );
+  }
+
+  return (
+    <form onSubmit={submit} onFocus={noteStarted} className="space-y-4">
+      {error && (
+        <div role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm leading-5 text-red-700">
+          {error}
+        </div>
+      )}
+      <Input
+        autoFocus
+        label={t('checkout.firstName')}
+        value={firstName}
+        onChange={event => setFirstName(event.target.value)}
+        autoComplete="given-name"
+        required
+        className="h-12 rounded-xl"
+      />
+      <Input
+        label={t('checkout.email')}
+        type="email"
+        value={email}
+        onChange={event => setEmail(event.target.value)}
+        autoComplete="email"
+        required
+        className="h-12 rounded-xl"
+      />
+      <Input
+        label={t('auth.password')}
+        type="password"
+        value={password}
+        onChange={event => setPassword(event.target.value)}
+        autoComplete="new-password"
+        minLength={8}
+        required
+        className="h-12 rounded-xl"
+      />
+      <p className="text-[11px] leading-5 text-[#6C7364]">
+        <Trans
+          i18nKey="welcomeOffer.legal"
+          components={{
+            terms: <Link to="/terms" className="underline decoration-[#A8B09A] underline-offset-2 hover:text-brand-dark" />,
+            privacy: <Link to="/privacy" className="underline decoration-[#A8B09A] underline-offset-2 hover:text-brand-dark" />,
+          }}
+        />
+      </p>
+      <Button
+        type="submit"
+        isLoading={loading}
+        className="h-12 w-full text-brand-dark"
+        rightIcon={<ArrowRight className="h-4 w-4" />}
+      >
+        {t('welcomeOffer.createAccount')}
+      </Button>
+      <p className="pt-1 text-center text-sm text-[#5B6252]">
+        {t('auth.alreadyHaveAccount')}{' '}
+        <Link to="/login" className="font-semibold text-brand-dark underline decoration-brand-green underline-offset-4">
+          {t('auth.signIn')}
+        </Link>
+      </p>
+    </form>
+  );
+};

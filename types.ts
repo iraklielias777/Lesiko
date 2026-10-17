@@ -188,12 +188,15 @@ export interface ShippingQuote {
 export interface Order {
   id: string;
   orderNumber: string;
+  userId?: string;
   customerName?: string; // Added for admin view
   items: CartItem[];
   shippingAddress: Address;
   paymentStatus: 'pending' | 'paid' | 'failed';
   status?: 'Processing' | 'Shipped' | 'Delivered' | 'Cancelled'; // Added for admin view
   subtotal: number;
+  discountCode?: string;
+  discountAmount?: number;
   shipping: number;
   tax: number;
   total: number;

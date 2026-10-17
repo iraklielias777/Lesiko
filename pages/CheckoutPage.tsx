@@ -19,6 +19,7 @@ import { itemsOfCart, track } from '../lib/analytics';
 import { WhisperrEvents } from '../whisperr-events';
 import { openRecall } from '../lib/recall';
 import { resolvePrice } from '../lib/pricing';
+import { WelcomeOfferService } from '../services/welcome-offer-service';
 
 type CheckoutStep = 'shipping' | 'request' | 'payment';
 
@@ -41,6 +42,17 @@ export const CheckoutPage = () => {
     () => sessionStorage.getItem(PaymentService.PENDING_ORDER_KEY),
   );
   const [chargedTotal, setChargedTotal] = useState<number | null>(null);
+  const [serverPricing, setServerPricing] = useState<{
+    subtotal: number;
+    discountAmount: number;
+    shipping: number;
+    tax: number;
+    total: number;
+  } | null>(null);
+  const [welcomeEligible, setWelcomeEligible] = useState(false);
+  const [createdRequest, setCreatedRequest] = useState<
+    Awaited<ReturnType<typeof PaymentService.createPendingOrder>> | null
+  >(null);
   const [savedAddresses, setSavedAddresses] = useState<SavedAddress[]>([]);
   const [selectedAddressId, setSelectedAddressId] = useState<string>('new');
   const [saveAddress, setSaveAddress] = useState(false);
@@ -85,7 +97,17 @@ export const CheckoutPage = () => {
   const quotedFee = selectedCourier?.fee
     ?? (quoteResult && !quoteResult.configured ? quoteResult.fallbackFee : undefined)
     ?? (quoteResult && quoteResult.quotes.length === 0 ? quoteResult.fallbackFee : undefined);
-  const { shipping, tax, total } = calculateTotals(subtotal, settings, quotedFee ?? null);
+  const baseTotals = calculateTotals(subtotal, settings, quotedFee ?? null);
+  const previewDiscount = welcomeEligible ? Math.round(subtotal * 10) / 100 : 0;
+  const previewTax = Math.round((subtotal - previewDiscount) * settings.taxRate * 100) / 100;
+  const previewTotal = Math.round(
+    (subtotal - previewDiscount + baseTotals.shipping + previewTax) * 100,
+  ) / 100;
+  const displaySubtotal = serverPricing?.subtotal ?? subtotal;
+  const displayDiscount = serverPricing?.discountAmount ?? previewDiscount;
+  const shipping = serverPricing?.shipping ?? baseTotals.shipping;
+  const tax = serverPricing?.tax ?? previewTax;
+  const total = serverPricing?.total ?? previewTotal;
   const displayTotal = chargedTotal ?? total;
   const needsCourierPick = !!quoteResult?.configured && quoteResult.quotes.length > 0 && !selectedCourier;
   const [wmBefore, wmAccent] = splitWordmark(settings.storeName || 'LesiKo');
@@ -134,6 +156,18 @@ export const CheckoutPage = () => {
       }
     });
   }, [isAuthenticated, user]);
+
+  useEffect(() => {
+    let active = true;
+    if (!isAuthenticated) {
+      setWelcomeEligible(false);
+      return;
+    }
+    WelcomeOfferService.getStatus().then(status => {
+      if (active) setWelcomeEligible(status.eligible);
+    });
+    return () => { active = false; };
+  }, [isAuthenticated]);
 
   useEffect(() => {
     if (!refreshing && items.length === 0 && step === 'shipping') {
@@ -271,21 +305,88 @@ export const CheckoutPage = () => {
     window.scrollTo(0, 0);
   };
 
-  const sendRequest = () => {
+  const makeOrder = (): Order => {
+    const orderNumber = `LK${Date.now().toString().slice(-8)}`;
+    const coordsReady = quoteResult?.lat != null && quoteResult?.lng != null
+      && quoteResult.fromLat != null && quoteResult.fromLng != null;
+    const shippingQuote: ShippingQuote = selectedCourier && coordsReady
+      ? DeliveryService.toSnapshot(selectedCourier, {
+          lat: quoteResult.lat!,
+          lng: quoteResult.lng!,
+          fromLat: quoteResult.fromLat!,
+          fromLng: quoteResult.fromLng!,
+        })
+      : DeliveryService.fallbackSnapshot(quotedFee ?? settings.shippingRate);
+
+    return {
+      id: crypto.randomUUID(),
+      orderNumber,
+      customerName: `${address.firstName} ${address.lastName}`.trim(),
+      shippingAddress: address,
+      items,
+      paymentStatus: 'pending',
+      status: 'Processing',
+      subtotal,
+      discountCode: welcomeEligible ? 'WELCOME10' : undefined,
+      discountAmount: previewDiscount,
+      shipping,
+      tax,
+      total,
+      createdAt: new Date().toISOString().split('T')[0],
+      flittOrderId: orderNumber,
+      shippingQuote,
+    };
+  };
+
+  const sendRequest = async () => {
+    if (isLoading) return;
+    setIsLoading(true);
+    setError(null);
+    let created = createdRequest;
+    try {
+      if (!created) {
+        created = await PaymentService.createPendingOrder(makeOrder());
+        const fingerprint = cartCheckoutFingerprint(
+          items,
+          address,
+          selectedCourier ? String(selectedCourier.providerId) : 'fallback',
+        );
+        PaymentService.rememberPendingCheckout(created.orderId, fingerprint, created.publicToken);
+        setCreatedRequest(created);
+        setPendingOrderId(created.orderId);
+        setChargedTotal(created.total);
+        setServerPricing({
+          subtotal: created.subtotal,
+          discountAmount: created.discountAmount,
+          shipping: created.shipping,
+          tax: created.tax,
+          total: created.total,
+        });
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t('checkout.requestFailed'));
+      setIsLoading(false);
+      return;
+    }
+
     const currency = settings.currency || 'GEL';
     openRecall(i18n.language, {
+      orderId: created.orderId,
+      orderNumber: created.orderNumber,
       name: `${address.firstName} ${address.lastName}`.trim(),
       phone: address.phone,
       email: address.email,
       address: [address.address1, address.address2, address.city, address.state, address.zip, address.country].filter(Boolean).join(', '),
       currency,
-      total: displayTotal,
+      total: created.total,
+      discountAmount: created.discountAmount,
       items: items.map(line => ({
         name: line.selectedVariant ? `${line.product.name} (${line.selectedVariant.name})` : line.product.name,
         quantity: line.quantity,
         price: resolvePrice(line.product, line.selectedVariant).price,
       })),
     });
+    setIsLoading(false);
   };
 
   // Localhost only. The live site never mounts Flitt; this is how the sandbox
@@ -307,34 +408,7 @@ export const CheckoutPage = () => {
       let failureCategory = 'payment_assets_load_failed';
       try {
         const reuseOrderId = PaymentService.getReusablePendingOrderId(fingerprint);
-        const orderNumber = `LK${Date.now().toString().slice(-8)}`;
-        const coordsReady = quoteResult?.lat != null && quoteResult?.lng != null
-          && quoteResult.fromLat != null && quoteResult.fromLng != null;
-        const shippingQuote: ShippingQuote = selectedCourier && coordsReady
-          ? DeliveryService.toSnapshot(selectedCourier, {
-              lat: quoteResult.lat!,
-              lng: quoteResult.lng!,
-              fromLat: quoteResult.fromLat!,
-              fromLng: quoteResult.fromLng!,
-            })
-          : DeliveryService.fallbackSnapshot(quotedFee ?? settings.shippingRate);
-
-        const newOrder: Order = {
-          id: crypto.randomUUID(),
-          orderNumber,
-          customerName: `${address.firstName} ${address.lastName}`.trim(),
-          shippingAddress: address,
-          items,
-          paymentStatus: 'pending',
-          status: 'Processing',
-          subtotal,
-          shipping,
-          tax,
-          total,
-          createdAt: new Date().toISOString().split('T')[0],
-          flittOrderId: orderNumber,
-          shippingQuote,
-        };
+        const newOrder = makeOrder();
 
         await PaymentService.loadFlittAssets();
         failureCategory = 'order_creation_failed';
@@ -345,7 +419,16 @@ export const CheckoutPage = () => {
         if (cancelled) return;
 
         setPendingOrderId(tokenResult.orderId);
-        if (typeof tokenResult.total === 'number') setChargedTotal(tokenResult.total);
+        if (typeof tokenResult.total === 'number') {
+          setChargedTotal(tokenResult.total);
+          setServerPricing({
+            subtotal: Number(tokenResult.subtotal ?? subtotal),
+            discountAmount: Number(tokenResult.discountAmount || 0),
+            shipping: Number(tokenResult.shipping ?? shipping),
+            tax: Number(tokenResult.tax ?? tax),
+            total: tokenResult.total,
+          });
+        }
         failureCategory = 'payment_token_failed';
         if (!tokenResult.publicToken) throw new Error('Missing order access token');
         PaymentService.rememberPendingCheckout(tokenResult.orderId, fingerprint, tokenResult.publicToken);
@@ -628,15 +711,25 @@ export const CheckoutPage = () => {
                   <li>{t('checkout.requestDeliverySoon')}</li>
                   <li>{t('checkout.requestConfirm')}</li>
                 </ul>
+                {error && (
+                  <div role="alert" className="mb-6 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">
+                    {error}
+                  </div>
+                )}
                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                   <button
                     type="button"
-                    onClick={() => setStep('shipping')}
+                    onClick={() => {
+                      setCreatedRequest(null);
+                      setServerPricing(null);
+                      setChargedTotal(null);
+                      setStep('shipping');
+                    }}
                     className="text-gray-500 hover:text-gray-900 font-medium text-left"
                   >
                     {t('checkout.backToShipping')}
                   </button>
-                  <Button type="button" size="lg" onClick={sendRequest}>
+                  <Button type="button" size="lg" onClick={sendRequest} isLoading={isLoading}>
                     {t('checkout.openChat')}
                   </Button>
                 </div>
@@ -713,7 +806,8 @@ export const CheckoutPage = () => {
           <div className="lg:w-1/3">
             <OrderSummary
               items={items}
-              subtotal={subtotal}
+              subtotal={displaySubtotal}
+              discountAmount={displayDiscount}
               shipping={shipping}
               tax={tax}
               total={displayTotal}

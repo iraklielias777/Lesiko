@@ -323,6 +323,12 @@ export const AdminOrders = () => {
                                     <span className="text-gray-600">{t('common.subtotal')}:</span>
                                     <span>{fmt(selectedOrder.subtotal)}</span>
                                 </div>
+                                {(selectedOrder.discountAmount || 0) > 0 && (
+                                  <div className="flex justify-between font-semibold text-[#58720D]">
+                                    <span>{t('welcomeOffer.discountLine')}:</span>
+                                    <span>−{fmt(selectedOrder.discountAmount || 0)}</span>
+                                  </div>
+                                )}
                                 <div className="flex justify-between">
                                     <span className="text-gray-600">{t('common.shipping')}:</span>
                                     <span>{fmt(selectedOrder.shipping)}</span>

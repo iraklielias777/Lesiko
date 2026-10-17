@@ -34,7 +34,11 @@ export const AccountOrderDetailPage = () => {
       setLoading(true);
       const next = await OrderService.getOrderById(orderId);
       if (cancelled) return;
-      if (!next || next.shippingAddress?.email?.toLowerCase() !== user.email.toLowerCase()) {
+      const owned = next && (
+        next.userId === user.id
+        || next.shippingAddress?.email?.toLowerCase() === user.email.toLowerCase()
+      );
+      if (!next || !owned) {
         // RLS may already hide it; treat as not found.
         setNotFound(true);
         setOrder(null);
@@ -130,6 +134,12 @@ export const AccountOrderDetailPage = () => {
               </div>
               <div className="space-y-1 text-sm border-t border-gray-100 pt-4">
                 <div className="flex justify-between"><span>{t('cart.subtotal')}</span><span>{fmt(order.subtotal)}</span></div>
+                {(order.discountAmount || 0) > 0 && (
+                  <div className="flex justify-between font-semibold text-[#58720D]">
+                    <span>{t('welcomeOffer.discountLine')}</span>
+                    <span>−{fmt(order.discountAmount || 0)}</span>
+                  </div>
+                )}
                 <div className="flex justify-between"><span>{t('checkout.shipping')}</span><span>{fmt(order.shipping)}</span></div>
                 <div className="flex justify-between"><span>{t('checkout.estimatedTax')}</span><span>{fmt(order.tax)}</span></div>
                 <div className="flex justify-between font-bold text-base pt-2">

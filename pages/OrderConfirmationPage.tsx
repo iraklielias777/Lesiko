@@ -237,6 +237,12 @@ export const OrderConfirmationPage = () => {
                 </p>
               )}
               <TrackingLink href={order.qsTrackingUrl} className="text-sm inline-block mb-3" />
+              {(order.discountAmount || 0) > 0 && (
+                <div className="mb-2 flex items-center justify-between text-sm font-semibold text-[#58720D]">
+                  <span>{t('welcomeOffer.discountLine')}</span>
+                  <span>−{fmt(order.discountAmount || 0)}</span>
+                </div>
+              )}
               <div className="flex justify-between items-center">
                 <span className="font-medium text-gray-900">
                   {status === 'paid' ? t('checkout.totalPaid') : t('common.total')}

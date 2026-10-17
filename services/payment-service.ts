@@ -19,6 +19,8 @@ export interface FlittTokenResult {
   publicToken?: string;
   total?: number;
   subtotal?: number;
+  discountAmount?: number;
+  discountCode?: string;
   shipping?: number;
   tax?: number;
 }
@@ -136,7 +138,7 @@ export const PaymentService = {
   PENDING_FINGERPRINT_KEY,
   PENDING_TOKEN_KEY,
 
-  createPendingOrder: async (order: Order): Promise<{ orderId: string; publicToken: string }> => {
+  createPendingOrder: async (order: Order) => {
     const pending: Order = { ...order, paymentStatus: 'pending', status: 'Processing' };
     return OrderService.createOrder(pending);
   },

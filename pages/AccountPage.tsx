@@ -87,7 +87,7 @@ export const AccountPage = () => {
 
   useEffect(() => {
     if (user?.email) {
-      OrderService.getOrdersByUser(user.email).then(setOrderList);
+      OrderService.getOrdersByUser(user.email, user.id).then(setOrderList);
     }
     if (user) {
       setProfileForm({

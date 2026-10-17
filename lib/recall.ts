@@ -4,12 +4,15 @@ const WIDGET_SRC = 'https://whisperr-recall.vercel.app/widget.js';
 const WIDGET_KEY = 'wk_live_jKiWmDLxo6hhqJYaqgSBP6lh';
 
 export type RecallOrderContext = {
+  orderId?: string;
+  orderNumber?: string;
   name: string;
   phone?: string;
   email?: string;
   address: string;
   currency: string;
   total: number;
+  discountAmount?: number;
   items: { name: string; quantity: number; price: number }[];
 };
 

@@ -9,12 +9,20 @@ import { resolvePrice } from '../../lib/pricing';
 interface OrderSummaryProps {
   items: CartItem[];
   subtotal: number;
+  discountAmount?: number;
   shipping: number;
   tax: number;
   total: number;
 }
 
-export const OrderSummary: React.FC<OrderSummaryProps> = ({ items, subtotal, shipping, tax, total }) => {
+export const OrderSummary: React.FC<OrderSummaryProps> = ({
+  items,
+  subtotal,
+  discountAmount = 0,
+  shipping,
+  tax,
+  total,
+}) => {
   const fmt = useFormatPrice();
   const { t } = useTranslation();
   return (
@@ -58,6 +66,12 @@ export const OrderSummary: React.FC<OrderSummaryProps> = ({ items, subtotal, shi
           <span>{t('common.subtotal')}</span>
           <span>{fmt(subtotal)}</span>
         </div>
+        {discountAmount > 0 && (
+          <div className="flex justify-between font-semibold text-[#58720D]">
+            <span>{t('welcomeOffer.discountLine')}</span>
+            <span>−{fmt(discountAmount)}</span>
+          </div>
+        )}
         <div className="flex justify-between text-gray-600">
           <span>{t('common.shipping')}</span>
           <span>{shipping === 0 ? t('common.free') : fmt(shipping)}</span>

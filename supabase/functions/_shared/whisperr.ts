@@ -15,8 +15,9 @@ type TrackerOptions = {
  * stay in Lesiko; only the stable customer UUID is sent to Whisperr. */
 export async function resolveOrderCustomerId(admin: SupabaseClient, orderId: string): Promise<string | null> {
   const { data: order, error: orderError } = await admin
-    .from('orders').select('customer_email').eq('id', orderId).maybeSingle();
+    .from('orders').select('user_id, customer_email').eq('id', orderId).maybeSingle();
   if (orderError) throw new Error('order lookup failed');
+  if (order?.user_id) return order.user_id;
   const email = order?.customer_email?.trim();
   if (!email) return null;
   // Escape LIKE metacharacters so an address containing _ or % remains exact.

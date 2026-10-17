@@ -178,6 +178,7 @@ export const resources = {
         requestDeliverySoon: "Automatic courier delivery is coming soon.",
         requestConfirm: "The shop will confirm this request in the chat.",
         openChat: "Open chat",
+        requestFailed: "We could not save your request. Please try again.",
         continueToRequest: "Continue",
         payment: "Payment",
         contact: "Contact & Shipping",
@@ -249,6 +250,18 @@ export const resources = {
         registerFailed: "Registration failed",
         checkEmailTitle: "Confirm your email",
         checkEmailBody: "We sent a confirmation link to {{email}}. Open it to activate your account, then sign in."
+      },
+      welcomeOffer: {
+        close: "Close welcome offer",
+        title: "Begin your routine with 10% off.",
+        description: "Create your LesiKo account in a few seconds. Your welcome saving will be applied automatically to your first purchase.",
+        firstPurchase: "Your first purchase",
+        createAccount: "Create account and unlock 10%",
+        discountLine: "Welcome offer (10%)",
+        legal: "By creating an account, you agree to our <terms>Terms</terms> and acknowledge our <privacy>Privacy Policy</privacy>.",
+        successTitle: "Your welcome offer is ready.",
+        successBody: "You are signed in. We will apply 10% automatically when you place your first order.",
+        startShopping: "Start shopping"
       },
       account: {
         profileUpdated: "Profile updated",
@@ -691,6 +704,7 @@ export const resources = {
         requestDeliverySoon: "ავტომატური კურიერის მიწოდება მალე დაემატება.",
         requestConfirm: "მაღაზია ამ მოთხოვნას ჩატში დაადასტურებს.",
         openChat: "ჩატის გახსნა",
+        requestFailed: "მოთხოვნის შენახვა ვერ მოხერხდა. სცადეთ ხელახლა.",
         continueToRequest: "გაგრძელება",
         payment: "გადახდა",
         contact: "კონტაქტი & მისამართი",
@@ -762,6 +776,18 @@ export const resources = {
         registerFailed: "რეგისტრაცია ვერ მოხერხდა",
         checkEmailTitle: "დაადასტურეთ ელ-ფოსტა",
         checkEmailBody: "დადასტურების ბმული გაგზავნილია მისამართზე {{email}}. გახსენით ის და შემდეგ შეხვიდეთ.",
+      },
+      welcomeOffer: {
+        close: "შეთავაზების დახურვა",
+        title: "დაიწყეთ თქვენი რუტინა 10%-იანი ფასდაკლებით.",
+        description: "შექმენით LesiKo-ს ანგარიში რამდენიმე წამში. პირველ შენაძენზე ფასდაკლება ავტომატურად დაგერიცხებათ.",
+        firstPurchase: "პირველ შენაძენზე",
+        createAccount: "ანგარიშის შექმნა და 10%-ის მიღება",
+        discountLine: "მისასალმებელი შეთავაზება (10%)",
+        legal: "ანგარიშის შექმნით ეთანხმებით ჩვენს <terms>პირობებს</terms> და ადასტურებთ, რომ გაეცანით <privacy>კონფიდენციალურობის პოლიტიკას</privacy>.",
+        successTitle: "თქვენი მისასალმებელი შეთავაზება მზადაა.",
+        successBody: "თქვენ შესული ხართ. პირველ შეკვეთაზე 10%-იანი ფასდაკლება ავტომატურად დაგერიცხებათ.",
+        startShopping: "შოპინგის დაწყება"
       },
       account: {
         profileUpdated: "პროფილი განახლდა",

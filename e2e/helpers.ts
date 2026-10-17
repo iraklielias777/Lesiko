@@ -47,6 +47,7 @@ export async function useEnglish(page: Page) {
   await page.addInitScript(() => {
     localStorage.setItem('i18nextLng', 'en');
     localStorage.setItem('lesiko-lang-chosen', '1');
+    sessionStorage.setItem('lesiko-welcome-offer-seen', '1');
   });
 }
 
@@ -155,6 +156,8 @@ export async function stubPaymentStack(page: Page, captured: { quotes?: unknown[
         currency: 'GEL',
         total: 26.5,
         subtotal: 16.66,
+        discountAmount: 0,
+        discountCode: null,
         shipping: 8.5,
         tax: 1.34,
       });
@@ -169,6 +172,8 @@ export async function stubPaymentStack(page: Page, captured: { quotes?: unknown[
         shipping: 8.5,
         tax: 1.34,
         subtotal: 16.66,
+        discountAmount: 0,
+        discountCode: null,
         shippingAddress: GUEST,
         shippingQuote: { source: 'quickshipper', providerName: 'Tb Delivery', fee: 8.5 },
         qsTrackingUrl: 'https://example.com/track/LKPLAYWR',
@@ -188,6 +193,13 @@ export async function stubPaymentStack(page: Page, captured: { quotes?: unknown[
     return json(route, [{
       order_id: '00000000-0000-4000-8000-000000000001',
       public_token: '00000000-0000-4000-8000-000000000099',
+      order_number: 'LKPLAYWR',
+      subtotal: 16.66,
+      discount_amount: 0,
+      shipping: 8.5,
+      tax: 1.34,
+      total: 26.5,
+      discount_code: null,
     }]);
   });
 
