@@ -61,3 +61,17 @@ test('Vercel crawler matcher recognizes Facebook, WhatsApp, and Google', async (
   assert.ok(matcher.test('Mozilla/5.0 (compatible; Googlebot/2.1)'));
 });
 
+test('Vercel serves the renamed SPA shell after crawler rewrites', async () => {
+  const config = JSON.parse(
+    await readFile(new URL('../vercel.json', import.meta.url), 'utf8'),
+  );
+  const fallback = config.rewrites.at(-1);
+  assert.equal(fallback.source, '/(.*)');
+  assert.equal(fallback.destination, '/main.html');
+
+  const pkg = JSON.parse(
+    await readFile(new URL('../package.json', import.meta.url), 'utf8'),
+  );
+  assert.equal(pkg.scripts.postbuild, 'node scripts/prepare-vercel-output.mjs');
+});
+

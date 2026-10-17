@@ -18,6 +18,7 @@ import { track } from '../lib/analytics';
 import { CARD_SIZES } from '../lib/product-image';
 import { thumbSrc, thumbSrcSet } from '../lib/image-url';
 import { WhisperrEvents } from '../whisperr-events';
+import { usefulMetaDescription } from '../lib/seo';
 
 type SortOption = 'relevance' | 'price_asc' | 'price_desc' | 'newest' | 'rating' | 'discount';
 const SORT_OPTIONS: SortOption[] = ['relevance', 'price_asc', 'price_desc', 'newest', 'rating', 'discount'];
@@ -262,7 +263,7 @@ export const ProductListingPage = () => {
         : `Shop ${title} at LesiKo. Carefully selected beauty products with delivery across Georgia.`);
   const entitySeo = useEntitySeo(seoEntity || {}, {
     title,
-    description: (isBrandPage ? brand?.description : '') || entityFallbackDescription,
+    description: (isBrandPage ? usefulMetaDescription(brand?.description) : '') || entityFallbackDescription,
     keywords: [
       ...(filters.categories || []),
       ...(filters.subCategories || []),

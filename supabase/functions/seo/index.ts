@@ -22,7 +22,8 @@ import {
   resolveEntitySeo,
   resolvePageSeo,
   richTextExcerpt,
-  richTextToHtml
+  richTextToHtml,
+  usefulMetaDescription
 } from './seo-core.ts';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
@@ -375,7 +376,7 @@ const renderProduct = async (config: SiteConfig, slug: string, isKa: boolean): P
   const categoryLabel = pickLang(data.categories?.label, data.categories?.label_ka, isKa);
   const images: string[] = Array.isArray(data.images) ? data.images.map((i: any) => i.url).filter(Boolean) : [];
   const primaryImage = primaryProductImage(data.images);
-  const generatedDescription = description || (isKa
+  const generatedDescription = usefulMetaDescription(description) || (isKa
     ? `აღმოაჩინეთ ${name}${brandName ? ` (${brandName})` : ''} LesiKo-ში. შერჩეული სილამაზის პროდუქტები და მიწოდება მთელ საქართველოში.`
     : `Shop ${name}${brandName ? ` by ${brandName}` : ''} at LesiKo. Carefully selected beauty products with delivery across Georgia.`);
   const canonicalPath = `/product/${data.slug}`;
@@ -522,7 +523,7 @@ const renderListing = async (
 
     heading = brand.name;
     entityImage = brand.image || '';
-    generatedDescription = brand.description || (isKa
+    generatedDescription = usefulMetaDescription(brand.description) || (isKa
       ? `აღმოაჩინეთ ${brand.name}-ის პროდუქტები LesiKo-ში. სანდო ხარისხი, სასიამოვნო ფასები და მიწოდება მთელ საქართველოში.`
       : `Shop ${brand.name} beauty products at LesiKo. Trusted quality, great prices, and delivery across Georgia.`);
     query = query.eq('brands.slug', opts.brandSlug);

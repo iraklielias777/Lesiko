@@ -21,6 +21,7 @@ import { CARD_SIZES } from '../lib/product-image';
 import { NotFoundPage } from './NotFoundPage';
 import { itemOf, track } from '../lib/analytics';
 import { WhisperrEvents } from '../whisperr-events';
+import { usefulMetaDescription } from '../lib/seo';
 
 export const ProductDetailPage = () => {
   const fmt = useFormatPrice();
@@ -71,7 +72,7 @@ export const ProductDetailPage = () => {
   const displayName = product ? (isKa ? (product.nameKa || product.name) : product.name) : '';
   const rawDescription = product ? (isKa ? (product.descriptionKa || product.description) : product.description) : '';
   // Strip HTML tags for meta tags and schema
-  const cleanDescription = rawDescription.replace(/<[^>]*>?/gm, '');
+  const cleanDescription = usefulMetaDescription(rawDescription);
   const shareDescription = cleanDescription || (product
     ? (isKa
         ? `აღმოაჩინეთ ${displayName} (${product.brand.name}) LesiKo-ში. შერჩეული სილამაზის პროდუქტები და მიწოდება მთელ საქართველოში.`

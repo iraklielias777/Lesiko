@@ -102,6 +102,11 @@ export const truncate = (value: string, max = 160): string => {
 export const plainText = (value?: string): string =>
   clean(value).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
 
+export const usefulMetaDescription = (value?: string): string => {
+  const text = plainText(value);
+  return text.length >= 40 ? text : '';
+};
+
 interface PageSeoInput {
   seo: SeoPages;
   pageKey: string;
@@ -175,8 +180,8 @@ export const resolveEntitySeo = ({
     pickLang(entity.metaTitle, entity.metaTitleKa, isKa) || clean(generatedTitle);
 
   const description =
-    pickLang(entity.metaDescription, entity.metaDescriptionKa, isKa)
-    || plainText(generatedDescription)
+    usefulMetaDescription(pickLang(entity.metaDescription, entity.metaDescriptionKa, isKa))
+    || usefulMetaDescription(generatedDescription)
     || pickLang(seo.defaults.description, seo.defaults.descriptionKa, isKa);
 
   const keywords = [

@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "postbuild": "node scripts/prepare-vercel-output.mjs",
     "preview": "vite preview",
     "test:social": "node --test scripts/og-card.test.mjs scripts/seo-parity.test.mjs scripts/seo-proxy.test.mjs",
     "test:whisperr": "node --test scripts/whisperr-config.test.mjs",

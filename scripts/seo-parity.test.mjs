@@ -95,3 +95,27 @@ for (const isKa of [false, true]) {
   });
 }
 
+test('sparse legacy entity copy yields to a useful generated description', () => {
+  const entity = { metaDescription: 'Anua?' };
+  const generatedDescription =
+    'Shop Anua beauty products at LesiKo. Trusted quality, great prices, and delivery across Georgia.';
+  const browser = resolveBrowserEntity({
+    entity,
+    seo,
+    isKa: false,
+    settings,
+    generatedTitle: 'Anua',
+    generatedDescription,
+  });
+  const edge = resolveEdgeEntity(entity, seo, {
+    isKa: false,
+    storeName: settings.storeName,
+    ogImage: settings.ogImage,
+    generatedTitle: 'Anua',
+    generatedDescription,
+  });
+
+  assert.equal(browser.description, generatedDescription);
+  assert.deepEqual(browser, edge);
+});
+

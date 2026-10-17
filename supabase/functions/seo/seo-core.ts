@@ -71,6 +71,11 @@ export const truncate = (value: string, max = 160): string => {
 export const plainText = (value?: string): string =>
   clean(value).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
 
+export const usefulMetaDescription = (value?: string): string => {
+  const text = plainText(value);
+  return text.length >= 40 ? text : '';
+};
+
 const dedupeKeywords = (value: string): string =>
   [...new Set(value.split(',').map(k => k.trim()).filter(Boolean))].join(', ');
 
@@ -126,8 +131,8 @@ export const resolveEntitySeo = (
     pickLang(entity.metaTitle, entity.metaTitleKa, isKa) || clean(opts.generatedTitle);
 
   const description =
-    pickLang(entity.metaDescription, entity.metaDescriptionKa, isKa)
-    || plainText(opts.generatedDescription)
+    usefulMetaDescription(pickLang(entity.metaDescription, entity.metaDescriptionKa, isKa))
+    || usefulMetaDescription(opts.generatedDescription)
     || pickLang(seo.defaults.description, seo.defaults.descriptionKa, isKa);
 
   const keywords = [
