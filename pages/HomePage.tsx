@@ -212,17 +212,26 @@ export const HomePage = () => {
                 data-whisperr-sales
                 data-language={isKa ? 'ka-GE' : 'en-US'}
                 aria-label={t('home.talkToAdviser')}
-                className="group flex h-16 w-full items-center gap-3 rounded-full bg-white px-3 pr-6 text-left text-brand-dark shadow-[0_12px_30px_rgba(10,14,8,0.20)] transition-[transform,background-color,box-shadow] duration-200 hover:-translate-y-0.5 hover:bg-[#F7F9F2] hover:shadow-[0_16px_36px_rgba(10,14,8,0.26)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-green focus-visible:ring-offset-2 active:translate-y-0 sm:w-auto md:bg-brand-dark md:text-white md:hover:bg-[#252A20]"
+                className="group flex min-h-[4.5rem] w-full items-center gap-3 rounded-2xl border border-white/15 bg-[#181B15] p-2.5 pr-3 text-left text-white shadow-[0_14px_34px_rgba(8,11,6,0.32)] transition-[transform,background-color,box-shadow,border-color] duration-200 hover:-translate-y-0.5 hover:border-brand-green/50 hover:bg-[#20251A] hover:shadow-[0_18px_40px_rgba(8,11,6,0.40)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-green focus-visible:ring-offset-2 active:translate-y-0 sm:w-auto sm:min-w-[19rem]"
               >
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-green text-brand-dark transition-transform duration-200 group-hover:scale-105">
-                  <Headphones className="h-[18px] w-[18px]" strokeWidth={2.2} aria-hidden="true" />
+                <span className="flex h-[3.15rem] w-[3.15rem] shrink-0 items-center justify-center rounded-xl bg-brand-green text-brand-dark shadow-[0_6px_16px_rgba(174,209,54,0.22)] transition-transform duration-200 group-hover:scale-[1.04]">
+                  <Headphones className="h-5 w-5" strokeWidth={2.25} aria-hidden="true" />
                 </span>
-                <span className="min-w-0">
-                  <span className="block whitespace-nowrap text-sm font-bold leading-tight">
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[13px] font-bold leading-[1.25] tracking-[-0.01em]">
                     {t('home.talkToAdviser')}
                   </span>
-                  <span className="mt-0.5 block whitespace-nowrap text-[10px] font-semibold uppercase tracking-[0.12em] text-[#667050] md:text-[#BCC5AE]">
+                  <span className="mt-1 flex items-center gap-1.5 text-[9px] font-semibold uppercase tracking-[0.13em] text-[#B9C1AE]">
+                    <span className="h-1.5 w-1.5 rounded-full bg-brand-green" aria-hidden="true" />
                     {t('home.adviserHint')}
+                  </span>
+                </span>
+                <span className="shrink-0 border-l border-white/10 pl-3 text-right">
+                  <span className="block text-[7px] font-semibold uppercase tracking-[0.14em] text-[#89917F]">
+                    {t('home.poweredBy')}
+                  </span>
+                  <span className="mt-0.5 block text-[10px] font-bold tracking-[-0.01em] text-white">
+                    Whisperr
                   </span>
                 </span>
               </a>

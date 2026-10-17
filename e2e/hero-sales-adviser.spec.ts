@@ -47,6 +47,8 @@ test('hero adviser CTA becomes ready and opens Recall Sales in English', async (
   await expect(trigger).toHaveAttribute('href', '/help');
   await expect(trigger).toHaveAttribute('data-language', 'en-US');
   await expect(trigger).toHaveClass(/whisperr-ready/);
+  await expect(trigger).toContainText('Powered by');
+  await expect(trigger).toContainText('Whisperr');
 
   await trigger.click();
   await expect.poll(() => page.evaluate(() =>
