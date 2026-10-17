@@ -1,7 +1,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, ShieldCheck, Truck, Sparkles, UserCheck, Instagram, ChevronRight, Star, ChevronDown, Droplets, Sun, Wind, Activity, Feather } from 'lucide-react';
+import { ArrowRight, ShieldCheck, Truck, Sparkles, UserCheck, Instagram, ChevronRight, Star, ChevronDown, Droplets, Sun, Wind, Activity, Feather, Headphones } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '../components/ui/Button';
 import { ProductCard } from '../components/product/ProductCard';
@@ -114,8 +114,7 @@ export const HomePage = () => {
     eyebrow: hero ? pick(hero.eyebrow, hero.eyebrowKa) : t('home.newCollection'),
     title: hero ? pick(hero.title, hero.titleKa) : t('home.heroTitle'),
     subtitle: hero ? pick(hero.subtitle, hero.subtitleKa) : t('home.heroSubtitle'),
-    primaryLabel: hero ? pick(hero.primaryLabel, hero.primaryLabelKa) : t('home.shopCollection'),
-    secondaryLabel: hero ? pick(hero.secondaryLabel, hero.secondaryLabelKa) : t('home.takeQuiz')
+    primaryLabel: hero ? pick(hero.primaryLabel, hero.primaryLabelKa) : t('home.shopCollection')
   };
   const heroImage = hero?.image || '';
   const heroReady = useHeroReady(hero);
@@ -202,13 +201,31 @@ export const HomePage = () => {
             <p className={`text-base sm:text-lg text-gray-200 md:text-gray-600 mb-8 md:mb-10 leading-relaxed max-w-md font-light tracking-wide ${reveal()}`} style={{ animationDelay: '100ms' }}>
               {heroText.subtitle}
             </p>
-            <div className={`flex flex-col sm:flex-row gap-4 ${reveal()}`} style={{ animationDelay: '200ms' }}>
-              <Link to={hero?.primaryLink || '/products'}><Button size="lg" className="w-full shadow-xl shadow-brand-green/20">{heroText.primaryLabel}</Button></Link>
-              <Link to={hero?.secondaryLink || '/products'} className="w-full sm:w-auto">
-                <Button variant="outline" size="lg" className="w-full bg-white/10 md:bg-transparent border-white/40 md:border-gray-900 text-white md:text-gray-900 hover:bg-white hover:text-brand-dark backdrop-blur-sm md:backdrop-blur-none">
-                  {heroText.secondaryLabel}
+            <div className={`flex flex-col sm:flex-row gap-3 sm:items-stretch ${reveal()}`} style={{ animationDelay: '200ms' }}>
+              <Link to={hero?.primaryLink || '/products'} className="sm:flex">
+                <Button size="lg" className="h-16 w-full px-8 shadow-[0_12px_30px_rgba(174,209,54,0.22)]">
+                  {heroText.primaryLabel}
                 </Button>
               </Link>
+              <a
+                href="/help"
+                data-whisperr-sales
+                data-language={isKa ? 'ka-GE' : 'en-US'}
+                aria-label={t('home.talkToAdviser')}
+                className="group flex h-16 w-full items-center gap-3 rounded-full bg-white px-3 pr-6 text-left text-brand-dark shadow-[0_12px_30px_rgba(10,14,8,0.20)] transition-[transform,background-color,box-shadow] duration-200 hover:-translate-y-0.5 hover:bg-[#F7F9F2] hover:shadow-[0_16px_36px_rgba(10,14,8,0.26)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-green focus-visible:ring-offset-2 active:translate-y-0 sm:w-auto md:bg-brand-dark md:text-white md:hover:bg-[#252A20]"
+              >
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-green text-brand-dark transition-transform duration-200 group-hover:scale-105">
+                  <Headphones className="h-[18px] w-[18px]" strokeWidth={2.2} aria-hidden="true" />
+                </span>
+                <span className="min-w-0">
+                  <span className="block whitespace-nowrap text-sm font-bold leading-tight">
+                    {t('home.talkToAdviser')}
+                  </span>
+                  <span className="mt-0.5 block whitespace-nowrap text-[10px] font-semibold uppercase tracking-[0.12em] text-[#667050] md:text-[#BCC5AE]">
+                    {t('home.adviserHint')}
+                  </span>
+                </span>
+              </a>
             </div>
           </div>
         </div>
