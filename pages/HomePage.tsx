@@ -1,7 +1,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, ShieldCheck, Truck, Sparkles, UserCheck, Instagram, ChevronRight, Star, ChevronDown, Droplets, Sun, Wind, Activity, Feather, Headphones } from 'lucide-react';
+import { ArrowRight, ShieldCheck, Truck, Sparkles, UserCheck, Instagram, ChevronRight, Star, ChevronDown, Droplets, Sun, Wind, Activity, Feather } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '../components/ui/Button';
 import { ProductCard } from '../components/product/ProductCard';
@@ -214,8 +214,20 @@ export const HomePage = () => {
                 aria-label={t('home.talkToAdviser')}
                 className="group flex min-h-[4.5rem] w-full items-center gap-3 rounded-2xl border border-white/15 bg-[#181B15] p-2.5 pr-3 text-left text-white shadow-[0_14px_34px_rgba(8,11,6,0.32)] transition-[transform,background-color,box-shadow,border-color] duration-200 hover:-translate-y-0.5 hover:border-brand-green/50 hover:bg-[#20251A] hover:shadow-[0_18px_40px_rgba(8,11,6,0.40)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-green focus-visible:ring-offset-2 active:translate-y-0 sm:w-auto sm:min-w-[19rem]"
               >
-                <span className="flex h-[3.15rem] w-[3.15rem] shrink-0 items-center justify-center rounded-xl bg-brand-green text-brand-dark shadow-[0_6px_16px_rgba(174,209,54,0.22)] transition-transform duration-200 group-hover:scale-[1.04]">
-                  <Headphones className="h-5 w-5" strokeWidth={2.25} aria-hidden="true" />
+                <span className="relative h-[3.15rem] w-[3.15rem] shrink-0 overflow-hidden rounded-xl ring-1 ring-white/20 transition-transform duration-200 group-hover:scale-[1.04]">
+                  <img
+                    src="/lesiko-ai-beauty-adviser.webp"
+                    alt=""
+                    width="50"
+                    height="50"
+                    className="h-full w-full object-cover"
+                    loading="eager"
+                    decoding="async"
+                  />
+                  <span
+                    className="absolute bottom-1 right-1 h-2.5 w-2.5 rounded-full border-2 border-[#181B15] bg-brand-green"
+                    aria-hidden="true"
+                  />
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block text-[13px] font-bold leading-[1.25] tracking-[-0.01em]">

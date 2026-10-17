@@ -49,6 +49,9 @@ test('hero adviser CTA becomes ready and opens Recall Sales in English', async (
   await expect(trigger).toHaveClass(/whisperr-ready/);
   await expect(trigger).toContainText('Powered by');
   await expect(trigger).toContainText('Whisperr');
+  const avatar = trigger.locator('img');
+  await expect(avatar).toHaveAttribute('src', '/lesiko-ai-beauty-adviser.webp');
+  await expect.poll(() => avatar.evaluate(image => (image as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
 
   await trigger.click();
   await expect.poll(() => page.evaluate(() =>
