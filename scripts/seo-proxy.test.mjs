@@ -68,6 +68,13 @@ test('Vercel serves the renamed SPA shell after crawler rewrites', async () => {
   const fallback = config.rewrites.at(-1);
   assert.equal(fallback.source, '/(.*)');
   assert.equal(fallback.destination, '/main.html');
+  const previewRoot = config.redirects.find(redirect =>
+    redirect.source === '/'
+    && redirect.has?.some(condition =>
+      condition.type === 'host' && condition.value === 'lesiko.vercel.app'),
+  );
+  assert.equal(previewRoot?.destination, 'https://www.lesiko.ge/');
+  assert.equal(previewRoot?.permanent, true);
 
   const pkg = JSON.parse(
     await readFile(new URL('../package.json', import.meta.url), 'utf8'),

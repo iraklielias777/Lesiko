@@ -37,6 +37,17 @@
   ],
   "redirects": [
     {
+      "source": "/",
+      "has": [
+        {
+          "type": "host",
+          "value": "lesiko.vercel.app"
+        }
+      ],
+      "destination": "https://www.lesiko.ge/",
+      "permanent": true
+    },
+    {
       "source": "/:path*",
       "has": [
         {
