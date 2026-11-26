@@ -84,6 +84,8 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({ isOpen, onClose })
                     productIds: data.products.map(p => p.id).join(','),
                     categorySlugs: data.categories.map(c => c.slug).join(','),
                     brandSlugs: data.brands.map(b => b.slug).join(','),
+                    searchTerm: query.trim().slice(0, 100),
+                    resultsCount: data.products.length,
                 });
             }
         } else {

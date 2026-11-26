@@ -69,6 +69,7 @@ export const RegisterPage = () => {
       WhisperrEvents.accountCreated({
         accountCreationDate: user.createdAt ?? null,
         skinType: user.skinType ?? null,
+        signupMethod: 'register_page',
       });
       navigate('/account');
     } catch (err: any) {

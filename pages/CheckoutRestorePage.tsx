@@ -5,7 +5,8 @@ import { useTranslation } from 'react-i18next';
 import { SEO } from '../components/seo/SEO';
 import { RecallCheckout } from '../lib/recall-checkout';
 import { ProductService } from '../services/product-service';
-import { useCartStore } from '../store/cart-store';
+import { useCartStore, cartWhisperrFields } from '../store/cart-store';
+import { WhisperrEvents } from '../whisperr-events';
 import type { CartItem } from '../types';
 
 /** The link Recall sends a shopper: puts that checkout's lines back in the bag. */
@@ -53,6 +54,17 @@ export const CheckoutRestorePage = () => {
         return;
       }
       useCartStore.setState({ items });
+      const cart = cartWhisperrFields();
+      WhisperrEvents.checkoutRestored({
+        checkoutId,
+        restoredLineCount: items.length,
+        unavailableLineCount: restored.items.length - items.length,
+        cartId: cart.cartId,
+        items: cart.items,
+        itemsCount: cart.itemsCount,
+        valueMinor: cart.valueMinor,
+        currency: cart.currency,
+      });
       navigate('/checkout', { replace: true });
     })();
   }, [checkoutId, search, navigate]);

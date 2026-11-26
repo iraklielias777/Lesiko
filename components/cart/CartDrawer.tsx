@@ -2,7 +2,8 @@
 import React from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { X, Minus, Plus, ShoppingBag, ArrowRight, Tag, Truck, Check } from 'lucide-react';
-import { useCartStore } from '../../store/cart-store';
+import { useCartStore, reportCheckoutStarted } from '../../store/cart-store';
+import { useAuthStore } from '../../store/auth-store';
 import { useSettingsStore } from '../../store/settings-store';
 import { Button } from '../ui/Button';
 import { useTranslation } from 'react-i18next';
@@ -16,6 +17,7 @@ export const CartDrawer = () => {
   const { items, isOpen, toggleCart, updateQuantity, removeItem, getSubtotal } = useCartStore();
   const freeShippingThreshold = useSettingsStore(s => s.settings.freeShippingThreshold);
   const navigate = useNavigate();
+  const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
 
   const subtotal = getSubtotal();
   const awayFromFreeShipping = Math.max(0, freeShippingThreshold - subtotal);
@@ -193,7 +195,13 @@ export const CartDrawer = () => {
               <span className="font-heading font-bold text-xl">{fmt(subtotal)}</span>
             </div>
             <p className="text-xs text-gray-500 mb-6 text-center">{t('cart.taxesAtCheckout')}</p>
-            <Link to="/checkout" onClick={toggleCart}>
+            <Link
+              to="/checkout"
+              onClick={() => {
+                reportCheckoutStarted(isAuthenticated);
+                toggleCart();
+              }}
+            >
                <Button className="w-full shadow-xl shadow-brand-green/20" size="lg" rightIcon={<ArrowRight className="w-4 h-4" />}>
                  {t('cart.proceedToCheckout')}
                </Button>

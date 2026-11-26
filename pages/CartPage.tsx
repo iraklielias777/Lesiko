@@ -2,7 +2,7 @@ import React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Minus, Plus, ShoppingBag, ArrowRight, Trash2, Truck, Check } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { useCartStore, cartWhisperrFields } from '../store/cart-store';
+import { useCartStore, cartWhisperrFields, reportCheckoutStarted } from '../store/cart-store';
 import { useSettingsStore, calculateTotals } from '../store/settings-store';
 import { Button } from '../components/ui/Button';
 import { SEO } from '../components/seo/SEO';
@@ -173,22 +173,7 @@ export const CartPage = () => {
                 onClick={() => {
                   // Only reachable with a non-empty basket: the empty cart
                   // renders its own branch above.
-                  const cart = cartWhisperrFields();
-                  WhisperrEvents.checkoutStarted({
-                    cartLineCount: items.length,
-                    productIds: items.map(line => line.product?.id ?? '').join(','),
-                    variantIds: items.map(line => line.selectedVariant?.id ?? '').join(','),
-                    subtotal,
-                    shipping,
-                    tax,
-                    total,
-                    currency: settings.currency || 'GEL',
-                    cartId: cart.cartId,
-                    items: cart.items,
-                    valueMinor: cart.valueMinor,
-                    hasEmail: isAuthenticated,
-                    platform: 'web',
-                  });
+                  reportCheckoutStarted(isAuthenticated);
                   navigate('/checkout');
                 }}
               >

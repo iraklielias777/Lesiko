@@ -41,9 +41,15 @@ export function createWhisperrEvents(client: WhisperrClientLike) {
   },
   /** account_creation_date: account creation date */
   /** skin_type: saved skin-type key when present */
-  accountCreated(payload: { accountCreationDate: WhisperrPayloadValue; skinType: WhisperrPayloadValue }): void {
-    const { accountCreationDate, skinType } = payload;
-    emit("account_created", { "account_creation_date": accountCreationDate, "skin_type": skinType });
+  /** signup_method: register_page or welcome_offer, the form the account came from */
+  accountCreated(payload: { accountCreationDate: WhisperrPayloadValue; skinType: WhisperrPayloadValue; signupMethod: WhisperrPayloadValue }): void {
+    const { accountCreationDate, skinType, signupMethod } = payload;
+    emit("account_created", { "account_creation_date": accountCreationDate, "skin_type": skinType, "signup_method": signupMethod });
+  },
+  /** A shopper opened Recall's restore link and their earlier checkout's lines are back in the cart. */
+  checkoutRestored(payload: { checkoutId: WhisperrPayloadValue; restoredLineCount: WhisperrPayloadValue; unavailableLineCount: WhisperrPayloadValue; cartId: WhisperrPayloadValue; items: WhisperrPayloadValue; itemsCount: WhisperrPayloadValue; valueMinor: WhisperrPayloadValue; currency: WhisperrPayloadValue }): void {
+    const { checkoutId, restoredLineCount, unavailableLineCount, cartId, items, itemsCount, valueMinor, currency } = payload;
+    emit("checkout_restored", { "checkout_id": checkoutId, "restored_line_count": restoredLineCount, "unavailable_line_count": unavailableLineCount, "cart_id": cartId, "items": items, "items_count": itemsCount, "value_minor": valueMinor, "currency": currency });
   },
   /** account_role: customer account role */
   /** account_creation_date: account creation date */
@@ -150,9 +156,9 @@ export function createWhisperrEvents(client: WhisperrClientLike) {
   /** product_ids: stable identifiers of matching products shown */
   /** category_slugs: stable slugs of matching categories shown */
   /** brand_slugs: stable slugs of matching brands shown */
-  quickSearchResultsViewed(payload: { productResultCount: WhisperrPayloadValue; categoryResultCount: WhisperrPayloadValue; brandResultCount: WhisperrPayloadValue; productIds: WhisperrPayloadValue; categorySlugs: WhisperrPayloadValue; brandSlugs: WhisperrPayloadValue }): void {
-    const { productResultCount, categoryResultCount, brandResultCount, productIds, categorySlugs, brandSlugs } = payload;
-    emit("quick_search_results_viewed", { "product_result_count": productResultCount, "category_result_count": categoryResultCount, "brand_result_count": brandResultCount, "product_ids": productIds, "category_slugs": categorySlugs, "brand_slugs": brandSlugs });
+  quickSearchResultsViewed(payload: { productResultCount: WhisperrPayloadValue; categoryResultCount: WhisperrPayloadValue; brandResultCount: WhisperrPayloadValue; productIds: WhisperrPayloadValue; categorySlugs: WhisperrPayloadValue; brandSlugs: WhisperrPayloadValue; searchTerm: WhisperrPayloadValue; resultsCount: WhisperrPayloadValue }): void {
+    const { productResultCount, categoryResultCount, brandResultCount, productIds, categorySlugs, brandSlugs, searchTerm, resultsCount } = payload;
+    emit("quick_search_results_viewed", { "product_result_count": productResultCount, "category_result_count": categoryResultCount, "brand_result_count": brandResultCount, "product_ids": productIds, "category_slugs": categorySlugs, "brand_slugs": brandSlugs, "search_term": searchTerm, "results_count": resultsCount });
   },
   /** order_id: non-PII order identifier */
   /** courier_shipment_id: courier shipment identifier */

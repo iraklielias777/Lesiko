@@ -64,6 +64,7 @@ export const WelcomeOfferRegisterForm: React.FC<Props> = ({ onComplete }) => {
         WhisperrEvents.accountCreated({
           accountCreationDate: result.user.createdAt ?? null,
           skinType: result.user.skinType ?? null,
+          signupMethod: 'welcome_offer',
         });
         track('welcome_offer_registration_succeeded', { offer: 'WELCOME10' });
         setSuccess('signed-in');

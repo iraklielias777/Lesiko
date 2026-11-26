@@ -1,5 +1,5 @@
 
-import { useCallback, useEffect } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { useWhisperr } from '@whisperr/react';
 import { AuthService } from '../../services/auth-service';
 import { useAuthStore } from '../../store/auth-store';
@@ -20,15 +20,25 @@ export const AuthBootstrap = () => {
    * Shoppers are the audience here; the admin role is the store operator and is
    * deliberately left unidentified.
    */
+  const identifiedAccount = useRef<string | null>(null);
+
   const identifyUser = useCallback((user: User) => {
     if (user.role === 'admin') return;
+    identifiedAccount.current = user.id;
     identifyShopper(whisperr, user.id, user);
   }, [whisperr]);
 
-  // Only a real sign-out forgets the shopper. Resetting on every signed-out
-  // page load would also drop a guest identified at checkout.
+  // Only a real sign-out of an identified shopper forgets them, once. Supabase
+  // also reports SIGNED_OUT in every other open tab, and each reset() starts a
+  // new anonymous user; the SDK's shared stored id is gone after the first tab
+  // resets, so the other tabs skip it.
   const resetShopper = useCallback(() => {
-    if (!whisperr) return;
+    const accountId = identifiedAccount.current;
+    identifiedAccount.current = null;
+    if (!whisperr || !accountId) return;
+    let storedId: string | null = null;
+    try { storedId = localStorage.getItem('whisperr.user_id'); } catch { /* ignore */ }
+    if (storedId !== accountId) return;
     try { whisperr.reset(); } catch { /* analytics must never break the app */ }
   }, [whisperr]);
 

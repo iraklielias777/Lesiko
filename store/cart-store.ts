@@ -4,7 +4,7 @@ import { persist } from 'zustand/middleware';
 import { Product, CartItem, ProductVariant } from '../types';
 import { useToastStore } from './toast-store';
 import { ProductService } from '../services/product-service';
-import { useSettingsStore } from './settings-store';
+import { calculateTotals, useSettingsStore } from './settings-store';
 import i18n from '../i18n';
 import { itemOf, track } from '../lib/analytics';
 import { resolvePrice } from '../lib/pricing';
@@ -51,6 +51,33 @@ export const cartWhisperrFields = () => {
     ...cartSnapshot(items),
     currency: useSettingsStore.getState().settings.currency || 'GEL',
   };
+};
+
+/**
+ * The shopper leaves the cart for checkout, from the cart page or the cart
+ * drawer. Call only with a non-empty cart.
+ */
+export const reportCheckoutStarted = (hasEmail: boolean) => {
+  const { items, getSubtotal } = useCartStore.getState();
+  const settings = useSettingsStore.getState().settings;
+  const subtotal = getSubtotal();
+  const { shipping, tax, total } = calculateTotals(subtotal, settings);
+  const cart = cartWhisperrFields();
+  WhisperrEvents.checkoutStarted({
+    cartLineCount: items.length,
+    productIds: items.map(line => line.product?.id ?? '').join(','),
+    variantIds: items.map(line => line.selectedVariant?.id ?? '').join(','),
+    subtotal,
+    shipping,
+    tax,
+    total,
+    currency: cart.currency,
+    cartId: cart.cartId,
+    items: cart.items,
+    valueMinor: cart.valueMinor,
+    hasEmail,
+    platform: 'web',
+  });
 };
 
 const availableStock = (product: Product, variant?: ProductVariant | null): number => {
