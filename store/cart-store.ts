@@ -13,7 +13,7 @@ import { WhisperrEvents } from '../whisperr-events';
 interface CartState {
   items: CartItem[];
   isOpen: boolean;
-  /** Stable id of this cart for Whisperr; a new one starts after the cart is emptied. */
+  /** Stable id of this cart for Whisperr; a new one starts once an order clears the cart. */
   cartId: string;
 
   addItem: (product: Product, quantity?: number, variant?: ProductVariant) => void;
@@ -40,6 +40,16 @@ const cartSnapshot = (items: CartItem[]) => {
     items: JSON.stringify(lines),
     itemsCount: lines.reduce((sum, line) => sum + line.quantity, 0),
     valueMinor: lines.reduce((sum, line) => sum + line.price_minor * line.quantity, 0),
+  };
+};
+
+/** The cart as it is now, for every Whisperr cart_updated event. */
+export const cartWhisperrFields = () => {
+  const { cartId, items } = useCartStore.getState();
+  return {
+    cartId,
+    ...cartSnapshot(items),
+    currency: useSettingsStore.getState().settings.currency || 'GEL',
   };
 };
 
@@ -136,10 +146,9 @@ export const useCartStore = create<CartState>()(
       },
 
       removeItem: (itemId) => {
-        set((state) => {
-          const items = state.items.filter((item) => item.id !== itemId);
-          return items.length ? { items } : { items, cartId: crypto.randomUUID() };
-        });
+        set((state) => ({
+          items: state.items.filter((item) => item.id !== itemId),
+        }));
       },
 
       updateQuantity: (itemId, quantity) => {
@@ -161,6 +170,7 @@ export const useCartStore = create<CartState>()(
           requestedQuantity: quantity,
           storedQuantity: Math.min(quantity, Math.max(1, available || 1)),
           availableQuantity: available,
+          ...cartWhisperrFields(),
         });
       },
 

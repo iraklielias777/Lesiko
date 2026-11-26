@@ -25,7 +25,7 @@ const PAID = { valueMinor: 1000, currency: 'GEL', items: '[]', isDiscounted: fal
 Deno.test('server tasks send with the correct customer identity and finish their flush', async () => {
   const f = fixture();
   f.track('a', (events) => events.orderPaidConfirmed({ orderId: 'a', paymentId: 'p1', gatewayOrderStatus: 'approved', ...PAID }));
-  f.track('b', (events) => events.orderDelivered({ orderId: 'b', courierShipmentId: 42, courierStatus: 'Delivered', orderStatus: 'Delivered' }));
+  f.track('b', (events) => events.orderDelivered({ orderId: 'b', courierShipmentId: 42, courierStatus: 'Delivered', orderStatus: 'Delivered', deliveredAt: '2026-01-01T00:00:00Z' }));
   assert.equal(f.tasks.length, 2);
   await Promise.all(f.tasks);
   assert.equal(f.requests.length, 2);

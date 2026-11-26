@@ -1,10 +1,14 @@
 // Anonymous storefront counts. The browser posts a small batch; this function
 // writes daily totals only. Purchases are recorded by the payments function.
 // /guest returns the store's stable customer id for a guest's checkout email.
+// /marketing-consent reports an account holder's recorded email opt-in to Whisperr.
 // Deploy with verify_jwt disabled.
 
 import 'jsr:@supabase/functions-js/edge-runtime.d.ts';
 import { createClient } from 'jsr:@supabase/supabase-js@2';
+import { createOrderWhisperrTracker } from '../_shared/whisperr.ts';
+
+declare const EdgeRuntime: { waitUntil(task: Promise<unknown>): void };
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
 const SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
@@ -22,6 +26,21 @@ const CORS = {
 const admin = createClient(SUPABASE_URL, SERVICE_ROLE_KEY, {
   auth: { persistSession: false, autoRefreshToken: false },
 });
+
+const trackCustomer = createOrderWhisperrTracker({
+  apiKey: Deno.env.get('WHISPERR_INGESTION_API_KEY'),
+  resolveCustomerId: async (customerId) => customerId,
+  waitUntil: (task) => EdgeRuntime.waitUntil(task),
+});
+
+const reportEmailOptIn = (customerId: string, source: 'signup' | 'checkout') =>
+  trackCustomer(customerId, (events) => events.marketingConsentChanged({
+    channel: 'email',
+    status: 'subscribed',
+    source,
+    legalBasis: 'consent',
+    optInLevel: 'single_opt_in',
+  }));
 
 const hits = new Map<string, number[]>();
 const allow = (ip: string) => {
@@ -54,10 +73,12 @@ const guestId = async (body: Record<string, unknown> | null): Promise<Response> 
     .from('whisperr_guests')
     .upsert({ email }, { onConflict: 'email', ignoreDuplicates: true });
   if (body?.emailOptedIn === true) {
-    await admin.from('whisperr_guests')
+    const { data: optedIn } = await admin.from('whisperr_guests')
       .update({ email_opted_in_at: new Date().toISOString() })
       .eq('email', email)
-      .is('email_opted_in_at', null);
+      .is('email_opted_in_at', null)
+      .select('id');
+    if (optedIn?.[0]?.id) reportEmailOptIn(optedIn[0].id, 'checkout');
   }
   const { data, error } = await admin.from('whisperr_guests').select('id').eq('email', email).maybeSingle();
   if (insertError || error || !data) {
@@ -65,6 +86,41 @@ const guestId = async (body: Record<string, unknown> | null): Promise<Response> 
     return done(500);
   }
   return new Response(JSON.stringify({ id: data.id }), { headers: { ...CORS, 'Content-Type': 'application/json' } });
+};
+
+const UUID = /^[0-9a-f-]{36}$/i;
+
+/**
+ * An account holder ticked the marketing box: at sign-up (stored in the sign-up
+ * metadata, possibly before any session exists) or at checkout while signed in
+ * (recorded here). Each account's opt-in is reported to Whisperr once. Without a
+ * session this only reports an opt-in the account already carries; it never
+ * records one.
+ */
+const marketingConsent = async (req: Request, body: Record<string, unknown> | null): Promise<Response> => {
+  const token = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '').trim();
+  const { data: session } = token ? await admin.auth.getUser(token) : { data: { user: null } };
+  const userId = session.user?.id ?? (typeof body?.userId === 'string' && UUID.test(body.userId) ? body.userId : '');
+  if (!userId) return done(422);
+  const { data, error } = await admin.auth.admin.getUserById(userId);
+  const user = data?.user;
+  if (error || !user) return done(404);
+
+  const userMetadata = user.user_metadata ?? {};
+  const appMetadata = user.app_metadata ?? {};
+  let optedInAt = typeof userMetadata.marketingEmailOptInAt === 'string' ? userMetadata.marketingEmailOptInAt : '';
+  if (!optedInAt && session.user) {
+    optedInAt = new Date().toISOString();
+    await admin.auth.admin.updateUserById(userId, { user_metadata: { ...userMetadata, marketingEmailOptInAt: optedInAt } });
+  }
+  if (!optedInAt || appMetadata.marketingConsentReportedAt) return done();
+
+  const { error: markError } = await admin.auth.admin.updateUserById(userId, {
+    app_metadata: { ...appMetadata, marketingConsentReportedAt: new Date().toISOString() },
+  });
+  if (markError) return done(500);
+  reportEmailOptIn(userId, body?.source === 'checkout' ? 'checkout' : 'signup');
+  return done();
 };
 
 Deno.serve(async (req) => {
@@ -78,7 +134,9 @@ Deno.serve(async (req) => {
   if (!allow(ip)) return done(429);
 
   const body = await req.json().catch(() => null);
-  if (new URL(req.url).pathname.endsWith('/guest')) return await guestId(body);
+  const path = new URL(req.url).pathname;
+  if (path.endsWith('/guest')) return await guestId(body);
+  if (path.endsWith('/marketing-consent')) return await marketingConsent(req, body);
   const session = text(body?.session, 80);
   const events = Array.isArray(body?.events) ? body.events.slice(0, MAX_BATCH) : [];
   if (!session || events.length === 0) return done();

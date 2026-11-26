@@ -2,7 +2,7 @@ import React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Minus, Plus, ShoppingBag, ArrowRight, Trash2, Truck, Check } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { useCartStore } from '../store/cart-store';
+import { useCartStore, cartWhisperrFields } from '../store/cart-store';
 import { useSettingsStore, calculateTotals } from '../store/settings-store';
 import { Button } from '../components/ui/Button';
 import { SEO } from '../components/seo/SEO';
@@ -10,12 +10,14 @@ import { useFormatPrice } from '../lib/format';
 import { ProductThumb } from '../components/product/ProductThumb';
 import { resolvePrice } from '../lib/pricing';
 import { WhisperrEvents } from '../whisperr-events';
+import { useAuthStore } from '../store/auth-store';
 
 export const CartPage = () => {
   const fmt = useFormatPrice();
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { items, updateQuantity, removeItem, getSubtotal } = useCartStore();
+  const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   const settings = useSettingsStore(s => s.settings);
 
   const subtotal = getSubtotal();
@@ -110,6 +112,7 @@ export const CartPage = () => {
                               productId: item.product?.id ?? null,
                               variantId: item.selectedVariant?.id ?? null,
                               quantity: item.quantity,
+                              ...cartWhisperrFields(),
                             });
                           }}
                           className="text-xs text-gray-400 hover:text-red-500 transition-colors inline-flex items-center gap-1"
@@ -170,6 +173,7 @@ export const CartPage = () => {
                 onClick={() => {
                   // Only reachable with a non-empty basket: the empty cart
                   // renders its own branch above.
+                  const cart = cartWhisperrFields();
                   WhisperrEvents.checkoutStarted({
                     cartLineCount: items.length,
                     productIds: items.map(line => line.product?.id ?? '').join(','),
@@ -179,6 +183,11 @@ export const CartPage = () => {
                     tax,
                     total,
                     currency: settings.currency || 'GEL',
+                    cartId: cart.cartId,
+                    items: cart.items,
+                    valueMinor: cart.valueMinor,
+                    hasEmail: isAuthenticated,
+                    platform: 'web',
                   });
                   navigate('/checkout');
                 }}

@@ -1,6 +1,6 @@
 
 import { User } from '../types';
-import { supabase } from '../lib/supabase';
+import { SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL, supabase } from '../lib/supabase';
 import { WhisperrEvents } from '../whisperr-events';
 
 const mapProfile = (authUser: { id: string; email?: string | null }, profile: any | null): User => ({
@@ -22,6 +22,22 @@ const fetchProfile = async (userId: string) => {
     .maybeSingle();
   if (error) console.warn('Profile fetch error:', error);
   return data;
+};
+
+/** The server records the opt-in and reports it to Whisperr once per account. */
+const reportMarketingConsent = async (source: 'signup' | 'checkout', userId: string, accessToken?: string) => {
+  if (!SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY) return;
+  try {
+    await fetch(`${SUPABASE_URL}/functions/v1/analytics/marketing-consent`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        apikey: SUPABASE_PUBLISHABLE_KEY,
+        Authorization: `Bearer ${accessToken || SUPABASE_PUBLISHABLE_KEY}`,
+      },
+      body: JSON.stringify({ source, userId }),
+    });
+  } catch { /* analytics must never break the app */ }
 };
 
 export const AuthService = {
@@ -54,6 +70,10 @@ export const AuthService = {
 
     if (authError) throw authError;
     if (!authData.user) throw new Error('Signup failed');
+    const isNewAccount = (authData.user.identities?.length ?? 1) > 0;
+    if (data.marketingEmailOptIn && isNewAccount) {
+      void reportMarketingConsent('signup', authData.user.id, authData.session?.access_token);
+    }
 
     const profile = await fetchProfile(authData.user.id);
     return {
@@ -65,7 +85,7 @@ export const AuthService = {
       }),
       hasSession: !!authData.session,
       // An already-registered email comes back as a placeholder user with no identities.
-      isNewAccount: (authData.user.identities?.length ?? 1) > 0,
+      isNewAccount,
     };
   },
 
@@ -107,11 +127,12 @@ export const AuthService = {
   },
 
   /** The signed-in shopper ticked the marketing email box (kept in their auth metadata). */
+  /** A signed-in shopper ticked the marketing box at checkout. */
   recordMarketingOptIn: async (): Promise<void> => {
     if (!supabase) return;
     const { data: { session } } = await supabase.auth.getSession();
     if (!session?.user || session.user.user_metadata?.marketingEmailOptInAt) return;
-    await supabase.auth.updateUser({ data: { marketingEmailOptInAt: new Date().toISOString() } });
+    await reportMarketingConsent('checkout', session.user.id, session.access_token);
   },
 
   getCurrentUser: async (): Promise<User | null> => {

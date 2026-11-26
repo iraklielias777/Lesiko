@@ -594,6 +594,7 @@ const handleWebhook = async (req: Request, secret: string): Promise<Response> =>
       courierShipmentId: qsId,
       courierStatus: qsStatus,
       orderStatus: mapped,
+      deliveredAt: update.qs_webhook_at as string,
     }));
   }
 

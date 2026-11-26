@@ -2,7 +2,7 @@
 import React, { useState, useEffect } from 'react';
 import { Navigate, Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../store/auth-store';
-import { useCartStore } from '../store/cart-store';
+import { useCartStore, cartWhisperrFields } from '../store/cart-store';
 import { useToastStore } from '../store/toast-store';
 import { useWishlistStore } from '../store/wishlist-store';
 import { AuthService } from '../services/auth-service';
@@ -135,6 +135,7 @@ export const AccountPage = () => {
       productId: item.product?.id ?? null,
       variantId: item.selectedVariant?.id ?? null,
       quantity: item.quantity,
+      ...cartWhisperrFields(),
     });
     addToast(t('product.buyAgain'));
   };
