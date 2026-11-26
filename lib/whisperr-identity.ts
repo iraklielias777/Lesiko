@@ -21,7 +21,7 @@ type Shopper = {
  */
 export const identifyShopper = (client: IdentifyClient, customerId: string, shopper: Shopper) => {
   if (!client || !customerId) return;
-  const name = [shopper.firstName, shopper.lastName].filter(Boolean).join(' ').trim();
+  const firstName = shopper.firstName?.trim();
   const email = shopper.email?.trim();
   // Only an explicit, stored language choice overrides the SDK's device locale.
   let locale: string | null = null;
@@ -29,7 +29,7 @@ export const identifyShopper = (client: IdentifyClient, customerId: string, shop
   try {
     client.identify(customerId, {
       traits: {
-        ...(name ? { name } : {}),
+        ...(firstName ? { first_name: firstName } : {}),
         ...(locale ? { locale } : {}),
       },
       ...(email ? { email } : {}),
