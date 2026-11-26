@@ -13,6 +13,7 @@ const headers = () => ({
 
 let timer: ReturnType<typeof setTimeout> | null = null;
 let lastSaved = '';
+let rotated = false;
 
 const save = () => {
   timer = null;
@@ -33,7 +34,14 @@ const save = () => {
     body: JSON.stringify({ cartId, secret: cartSecret, checkoutId, items: lines }),
     keepalive: true,
   }).then((res) => {
-    if (!res.ok) lastSaved = '';
+    if (res.ok) return;
+    lastSaved = '';
+    // The server's copy belongs to a secret this browser no longer has: carry
+    // on under a new cart id (once per page load) rather than never saving.
+    if (res.status === 403 && !rotated) {
+      rotated = true;
+      useCartStore.setState({ cartId: crypto.randomUUID(), cartSecret: crypto.randomUUID() });
+    }
   }).catch(() => {
     lastSaved = '';
   });
@@ -42,6 +50,10 @@ const save = () => {
 /** Keeps the server's copy of the cart current, so its restore link rebuilds it. */
 export const startCartSync = () => {
   if (typeof window === 'undefined') return;
+  // Persist the cart's identity now. A cart stored before cartSecret existed
+  // gets one only in memory, and a new one on every page load would make the
+  // server refuse this browser's saves.
+  useCartStore.setState((state) => ({ cartId: state.cartId, cartSecret: state.cartSecret }));
   useCartStore.subscribe(() => {
     if (timer) clearTimeout(timer);
     timer = setTimeout(save, SAVE_DELAY_MS);
