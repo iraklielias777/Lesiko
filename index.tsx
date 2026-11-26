@@ -9,10 +9,12 @@ import './index.css';
 import { installErrorReporting } from './lib/error-reporting';
 import { primeHomepage } from './lib/hero';
 import { browserWhisperrOptions } from './lib/whisperr-config';
+import { startCartSync } from './lib/cart-sync';
 
 installErrorReporting(import.meta.env.VITE_SUPABASE_URL || '');
 // Start the site-content fetch and the hero image before React has mounted.
 primeHomepage();
+startCartSync();
 
 const rootElement = document.getElementById('root');
 if (!rootElement) throw new Error('Failed to find the root element');

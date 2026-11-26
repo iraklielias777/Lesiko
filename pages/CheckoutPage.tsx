@@ -35,7 +35,7 @@ export const CheckoutPage = () => {
   const fmt = useFormatPrice();
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
-  const { items, getSubtotal, refreshPrices } = useCartStore();
+  const { items, getSubtotal, refreshPrices, startCheckout } = useCartStore();
   const { user, isAuthenticated } = useAuthStore();
   const settings = useSettingsStore(s => s.settings);
   const whisperr = useWhisperr();
@@ -370,7 +370,8 @@ export const CheckoutPage = () => {
         PaymentService.rememberPendingCheckout(created.orderId, fingerprint, created.publicToken);
         RecallCheckout.orderRequested(created.orderId, created.publicToken);
         WhisperrEvents.checkoutContactSubmitted({
-          checkoutId: created.orderId,
+          checkoutId: startCheckout(),
+          orderId: created.orderId,
           isSignedIn: isAuthenticated,
           cartLineCount: items.length,
         });
@@ -457,7 +458,8 @@ export const CheckoutPage = () => {
         RecallCheckout.linkOrder(tokenResult.orderId, tokenResult.publicToken);
         if (tokenResult.orderId !== reuseOrderId) {
           WhisperrEvents.checkoutContactSubmitted({
-            checkoutId: tokenResult.orderId,
+            checkoutId: startCheckout(),
+            orderId: tokenResult.orderId,
             isSignedIn: isAuthenticated,
             cartLineCount: items.length,
           });

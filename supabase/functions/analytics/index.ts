@@ -2,6 +2,8 @@
 // writes daily totals only. Purchases are recorded by the payments function.
 // /guest returns the store's stable customer id for a guest's checkout email.
 // /marketing-consent reports an account holder's recorded email opt-in to Whisperr.
+// /cart/save keeps a copy of a browser cart; /cart/restore reads it back for a
+// reminder's restore link.
 // Deploy with verify_jwt disabled.
 
 import 'jsr:@supabase/functions-js/edge-runtime.d.ts';
@@ -123,6 +125,67 @@ const marketingConsent = async (req: Request, body: Record<string, unknown> | nu
   return done();
 };
 
+const sha256 = async (value: string) => {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value));
+  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
+};
+
+const VARIANT_ID = /^[A-Za-z0-9_-]{1,64}$/;
+const MAX_CART_LINES = 50;
+
+/**
+ * The browser's cart, saved after each change. Only the browser that created a
+ * cart holds its secret, so only it can overwrite the copy; the restore link
+ * reads it with the cart id alone. A checkout id arriving for the first time
+ * stamps when that checkout opened.
+ */
+const saveCart = async (body: Record<string, unknown> | null): Promise<Response> => {
+  const id = text(body?.cartId, 36);
+  const secret = text(body?.secret, 80);
+  if (!UUID.test(id) || secret.length < 16) return done(422);
+  const lines = Array.isArray(body?.items) ? body.items.slice(0, MAX_CART_LINES) : [];
+  const items = lines.flatMap((line) => {
+    if (!line || typeof line !== 'object') return [];
+    const productId = text((line as Record<string, unknown>).productId, 36);
+    const variantId = text((line as Record<string, unknown>).variantId, 64);
+    const quantity = Number((line as Record<string, unknown>).quantity);
+    if (!UUID.test(productId) || !Number.isInteger(quantity) || quantity < 1 || quantity > 99) return [];
+    return [{ product_id: productId, variant_id: VARIANT_ID.test(variantId) ? variantId : null, quantity }];
+  });
+  const checkoutId = text(body?.checkoutId, 36);
+
+  const secretHash = await sha256(secret);
+  const { data: existing, error: readError } = await admin
+    .from('carts').select('secret_hash, checkout_id').eq('id', id).maybeSingle();
+  if (readError) return done(500);
+  if (existing && existing.secret_hash !== secretHash) return done(403);
+
+  const now = new Date().toISOString();
+  const row: Record<string, unknown> = {
+    id,
+    secret_hash: secretHash,
+    items,
+    checkout_id: UUID.test(checkoutId) ? checkoutId : null,
+    updated_at: now,
+  };
+  if (row.checkout_id && existing?.checkout_id !== row.checkout_id) row.checkout_started_at = now;
+  const { error } = await admin.from('carts').upsert(row, { onConflict: 'id' });
+  if (error) {
+    console.error('cart save', error.message);
+    return done(500);
+  }
+  return done();
+};
+
+const restoreCart = async (body: Record<string, unknown> | null): Promise<Response> => {
+  const id = text(body?.cartId, 36);
+  if (!UUID.test(id)) return done(422);
+  const { data, error } = await admin.from('carts').select('items').eq('id', id).maybeSingle();
+  if (error) return done(500);
+  if (!data) return done(404);
+  return new Response(JSON.stringify({ items: data.items }), { headers: { ...CORS, 'Content-Type': 'application/json' } });
+};
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return done();
   if (req.method !== 'POST') return new Response('Method not allowed', { status: 405, headers: CORS });
@@ -137,6 +200,8 @@ Deno.serve(async (req) => {
   const path = new URL(req.url).pathname;
   if (path.endsWith('/guest')) return await guestId(body);
   if (path.endsWith('/marketing-consent')) return await marketingConsent(req, body);
+  if (path.endsWith('/cart/save')) return await saveCart(body);
+  if (path.endsWith('/cart/restore')) return await restoreCart(body);
   const session = text(body?.session, 80);
   const events = Array.isArray(body?.events) ? body.events.slice(0, MAX_BATCH) : [];
   if (!session || events.length === 0) return done();

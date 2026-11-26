@@ -4,10 +4,9 @@ import { Loader2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { SEO } from '../components/seo/SEO';
 import { RecallCheckout } from '../lib/recall-checkout';
-import { ProductService } from '../services/product-service';
+import { rebuildCartLines } from '../lib/cart-restore';
 import { useCartStore, cartWhisperrFields } from '../store/cart-store';
 import { WhisperrEvents } from '../whisperr-events';
-import type { CartItem } from '../types';
 
 /** The link Recall sends a shopper: puts that checkout's lines back in the bag. */
 export const CheckoutRestorePage = () => {
@@ -28,26 +27,7 @@ export const CheckoutRestorePage = () => {
         return;
       }
 
-      const products = await ProductService.getProductsByIds(restored.items.map(line => line.productId));
-      const byId = new Map(products.map(p => [p.id, p]));
-      const items: CartItem[] = [];
-      for (const line of restored.items) {
-        const product = byId.get(line.productId);
-        if (!product) continue;
-        const variant = line.variantName
-          ? product.variants?.find(v => v.name === line.variantName)
-          : undefined;
-        const stock = variant && typeof variant.inventoryQuantity === 'number'
-          ? variant.inventoryQuantity
-          : product.inventoryQuantity ?? 0;
-        if (stock <= 0) continue;
-        items.push({
-          id: crypto.randomUUID(),
-          product,
-          quantity: Math.min(line.quantity, stock),
-          selectedVariant: variant,
-        });
-      }
+      const items = await rebuildCartLines(restored.items);
 
       if (items.length === 0) {
         navigate('/cart', { replace: true });
@@ -64,6 +44,7 @@ export const CheckoutRestorePage = () => {
         itemsCount: cart.itemsCount,
         valueMinor: cart.valueMinor,
         currency: cart.currency,
+        restoreUrl: cart.restoreUrl,
       });
       navigate('/checkout', { replace: true });
     })();

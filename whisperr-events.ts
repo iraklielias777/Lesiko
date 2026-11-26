@@ -47,9 +47,9 @@ export function createWhisperrEvents(client: WhisperrClientLike) {
     emit("account_created", { "account_creation_date": accountCreationDate, "skin_type": skinType, "signup_method": signupMethod });
   },
   /** A shopper opened Recall's restore link and their earlier checkout's lines are back in the cart. */
-  checkoutRestored(payload: { checkoutId: WhisperrPayloadValue; restoredLineCount: WhisperrPayloadValue; unavailableLineCount: WhisperrPayloadValue; cartId: WhisperrPayloadValue; items: WhisperrPayloadValue; itemsCount: WhisperrPayloadValue; valueMinor: WhisperrPayloadValue; currency: WhisperrPayloadValue }): void {
-    const { checkoutId, restoredLineCount, unavailableLineCount, cartId, items, itemsCount, valueMinor, currency } = payload;
-    emit("checkout_restored", { "checkout_id": checkoutId, "restored_line_count": restoredLineCount, "unavailable_line_count": unavailableLineCount, "cart_id": cartId, "items": items, "items_count": itemsCount, "value_minor": valueMinor, "currency": currency });
+  checkoutRestored(payload: { checkoutId: WhisperrPayloadValue; restoredLineCount: WhisperrPayloadValue; unavailableLineCount: WhisperrPayloadValue; cartId: WhisperrPayloadValue; items: WhisperrPayloadValue; itemsCount: WhisperrPayloadValue; valueMinor: WhisperrPayloadValue; currency: WhisperrPayloadValue; restoreUrl: WhisperrPayloadValue }): void {
+    const { checkoutId, restoredLineCount, unavailableLineCount, cartId, items, itemsCount, valueMinor, currency, restoreUrl } = payload;
+    emit("checkout_restored", { "checkout_id": checkoutId, "restored_line_count": restoredLineCount, "unavailable_line_count": unavailableLineCount, "cart_id": cartId, "items": items, "items_count": itemsCount, "value_minor": valueMinor, "currency": currency, "restore_url": restoreUrl });
   },
   /** account_role: customer account role */
   /** account_creation_date: account creation date */
@@ -131,9 +131,9 @@ export function createWhisperrEvents(client: WhisperrClientLike) {
   /** items: JSON list of the whole cart: product_id, variant_id, quantity, price_minor */
   /** items_count: total units in the cart */
   /** value_minor: cart subtotal in minor units */
-  addToCart(payload: { productId: WhisperrPayloadValue; variantId: WhisperrPayloadValue; quantity: WhisperrPayloadValue; value: WhisperrPayloadValue; currency: WhisperrPayloadValue; cartId: WhisperrPayloadValue; items: WhisperrPayloadValue; itemsCount: WhisperrPayloadValue; valueMinor: WhisperrPayloadValue }): void {
-    const { productId, variantId, quantity, value, currency, cartId, items, itemsCount, valueMinor } = payload;
-    emit("add_to_cart", { "product_id": productId, "variant_id": variantId, "quantity": quantity, "value": value, "currency": currency, "cart_id": cartId, "items": items, "items_count": itemsCount, "value_minor": valueMinor });
+  addToCart(payload: { productId: WhisperrPayloadValue; variantId: WhisperrPayloadValue; quantity: WhisperrPayloadValue; value: WhisperrPayloadValue; currency: WhisperrPayloadValue; cartId: WhisperrPayloadValue; items: WhisperrPayloadValue; itemsCount: WhisperrPayloadValue; valueMinor: WhisperrPayloadValue; restoreUrl: WhisperrPayloadValue }): void {
+    const { productId, variantId, quantity, value, currency, cartId, items, itemsCount, valueMinor, restoreUrl } = payload;
+    emit("add_to_cart", { "product_id": productId, "variant_id": variantId, "quantity": quantity, "value": value, "currency": currency, "cart_id": cartId, "items": items, "items_count": itemsCount, "value_minor": valueMinor, "restore_url": restoreUrl });
   },
   /** product_id: saved product identifier */
   /** product_slug: saved product slug */
@@ -146,9 +146,9 @@ export function createWhisperrEvents(client: WhisperrClientLike) {
   /** product_id: previously ordered product identifier */
   /** variant_id: previously ordered variant identifier when applicable */
   /** quantity: quantity re-added */
-  repeatPurchaseItemReadded(payload: { productId: WhisperrPayloadValue; variantId: WhisperrPayloadValue; quantity: WhisperrPayloadValue; cartId: WhisperrPayloadValue; items: WhisperrPayloadValue; itemsCount: WhisperrPayloadValue; valueMinor: WhisperrPayloadValue; currency: WhisperrPayloadValue }): void {
-    const { productId, variantId, quantity, cartId, items, itemsCount, valueMinor, currency } = payload;
-    emit("repeat_purchase_item_readded", { "product_id": productId, "variant_id": variantId, "quantity": quantity, "cart_id": cartId, "items": items, "items_count": itemsCount, "value_minor": valueMinor, "currency": currency });
+  repeatPurchaseItemReadded(payload: { productId: WhisperrPayloadValue; variantId: WhisperrPayloadValue; quantity: WhisperrPayloadValue; cartId: WhisperrPayloadValue; items: WhisperrPayloadValue; itemsCount: WhisperrPayloadValue; valueMinor: WhisperrPayloadValue; currency: WhisperrPayloadValue; restoreUrl: WhisperrPayloadValue }): void {
+    const { productId, variantId, quantity, cartId, items, itemsCount, valueMinor, currency, restoreUrl } = payload;
+    emit("repeat_purchase_item_readded", { "product_id": productId, "variant_id": variantId, "quantity": quantity, "cart_id": cartId, "items": items, "items_count": itemsCount, "value_minor": valueMinor, "currency": currency, "restore_url": restoreUrl });
   },
   /** product_result_count: number of matching products shown */
   /** category_result_count: number of matching categories shown */
@@ -269,9 +269,9 @@ export function createWhisperrEvents(client: WhisperrClientLike) {
   /** product_id: removed product identifier */
   /** variant_id: removed variant identifier when applicable */
   /** quantity: quantity removed */
-  cartItemRemoved(payload: { cartLineId: WhisperrPayloadValue; productId: WhisperrPayloadValue; variantId: WhisperrPayloadValue; quantity: WhisperrPayloadValue; cartId: WhisperrPayloadValue; items: WhisperrPayloadValue; itemsCount: WhisperrPayloadValue; valueMinor: WhisperrPayloadValue; currency: WhisperrPayloadValue }): void {
-    const { cartLineId, productId, variantId, quantity, cartId, items, itemsCount, valueMinor, currency } = payload;
-    emit("cart_item_removed", { "cart_line_id": cartLineId, "product_id": productId, "variant_id": variantId, "quantity": quantity, "cart_id": cartId, "items": items, "items_count": itemsCount, "value_minor": valueMinor, "currency": currency });
+  cartItemRemoved(payload: { cartLineId: WhisperrPayloadValue; productId: WhisperrPayloadValue; variantId: WhisperrPayloadValue; quantity: WhisperrPayloadValue; cartId: WhisperrPayloadValue; items: WhisperrPayloadValue; itemsCount: WhisperrPayloadValue; valueMinor: WhisperrPayloadValue; currency: WhisperrPayloadValue; restoreUrl: WhisperrPayloadValue }): void {
+    const { cartLineId, productId, variantId, quantity, cartId, items, itemsCount, valueMinor, currency, restoreUrl } = payload;
+    emit("cart_item_removed", { "cart_line_id": cartLineId, "product_id": productId, "variant_id": variantId, "quantity": quantity, "cart_id": cartId, "items": items, "items_count": itemsCount, "value_minor": valueMinor, "currency": currency, "restore_url": restoreUrl });
   },
   /** cart_line_count: number of basket lines */
   /** product_ids: basket product identifiers */
@@ -281,9 +281,9 @@ export function createWhisperrEvents(client: WhisperrClientLike) {
   /** tax: current tax amount */
   /** total: basket total */
   /** currency: basket currency */
-  checkoutStarted(payload: { cartLineCount: WhisperrPayloadValue; productIds: WhisperrPayloadValue; variantIds: WhisperrPayloadValue; subtotal: WhisperrPayloadValue; shipping: WhisperrPayloadValue; tax: WhisperrPayloadValue; total: WhisperrPayloadValue; currency: WhisperrPayloadValue; cartId: WhisperrPayloadValue; items: WhisperrPayloadValue; valueMinor: WhisperrPayloadValue; hasEmail: WhisperrPayloadValue; platform: WhisperrPayloadValue }): void {
-    const { cartLineCount, productIds, variantIds, subtotal, shipping, tax, total, currency, cartId, items, valueMinor, hasEmail, platform } = payload;
-    emit("checkout_started", { "cart_line_count": cartLineCount, "product_ids": productIds, "variant_ids": variantIds, "subtotal": subtotal, "shipping": shipping, "tax": tax, "total": total, "currency": currency, "cart_id": cartId, "items": items, "value_minor": valueMinor, "has_email": hasEmail, "platform": platform });
+  checkoutStarted(payload: { cartLineCount: WhisperrPayloadValue; productIds: WhisperrPayloadValue; variantIds: WhisperrPayloadValue; subtotal: WhisperrPayloadValue; shipping: WhisperrPayloadValue; tax: WhisperrPayloadValue; total: WhisperrPayloadValue; currency: WhisperrPayloadValue; cartId: WhisperrPayloadValue; items: WhisperrPayloadValue; valueMinor: WhisperrPayloadValue; hasEmail: WhisperrPayloadValue; platform: WhisperrPayloadValue; checkoutId: WhisperrPayloadValue; restoreUrl: WhisperrPayloadValue }): void {
+    const { cartLineCount, productIds, variantIds, subtotal, shipping, tax, total, currency, cartId, items, valueMinor, hasEmail, platform, checkoutId, restoreUrl } = payload;
+    emit("checkout_started", { "cart_line_count": cartLineCount, "product_ids": productIds, "variant_ids": variantIds, "subtotal": subtotal, "shipping": shipping, "tax": tax, "total": total, "currency": currency, "cart_id": cartId, "items": items, "value_minor": valueMinor, "has_email": hasEmail, "platform": platform, "checkout_id": checkoutId, "restore_url": restoreUrl });
   },
   /** courier_provider_id: selected courier provider identifier */
   /** courier_name: selected courier name */
@@ -369,9 +369,9 @@ export function createWhisperrEvents(client: WhisperrClientLike) {
   /** requested_quantity: quantity requested by the shopper */
   /** stored_quantity: quantity retained in the cart after stock limiting */
   /** available_quantity: available stock at the time of the change */
-  cartItemQuantityChanged(payload: { cartItemId: WhisperrPayloadValue; productId: WhisperrPayloadValue; variantId: WhisperrPayloadValue; requestedQuantity: WhisperrPayloadValue; storedQuantity: WhisperrPayloadValue; availableQuantity: WhisperrPayloadValue; cartId: WhisperrPayloadValue; items: WhisperrPayloadValue; itemsCount: WhisperrPayloadValue; valueMinor: WhisperrPayloadValue; currency: WhisperrPayloadValue }): void {
-    const { cartItemId, productId, variantId, requestedQuantity, storedQuantity, availableQuantity, cartId, items, itemsCount, valueMinor, currency } = payload;
-    emit("cart_item_quantity_changed", { "cart_item_id": cartItemId, "product_id": productId, "variant_id": variantId, "requested_quantity": requestedQuantity, "stored_quantity": storedQuantity, "available_quantity": availableQuantity, "cart_id": cartId, "items": items, "items_count": itemsCount, "value_minor": valueMinor, "currency": currency });
+  cartItemQuantityChanged(payload: { cartItemId: WhisperrPayloadValue; productId: WhisperrPayloadValue; variantId: WhisperrPayloadValue; requestedQuantity: WhisperrPayloadValue; storedQuantity: WhisperrPayloadValue; availableQuantity: WhisperrPayloadValue; cartId: WhisperrPayloadValue; items: WhisperrPayloadValue; itemsCount: WhisperrPayloadValue; valueMinor: WhisperrPayloadValue; currency: WhisperrPayloadValue; restoreUrl: WhisperrPayloadValue }): void {
+    const { cartItemId, productId, variantId, requestedQuantity, storedQuantity, availableQuantity, cartId, items, itemsCount, valueMinor, currency, restoreUrl } = payload;
+    emit("cart_item_quantity_changed", { "cart_item_id": cartItemId, "product_id": productId, "variant_id": variantId, "requested_quantity": requestedQuantity, "stored_quantity": storedQuantity, "available_quantity": availableQuantity, "cart_id": cartId, "items": items, "items_count": itemsCount, "value_minor": valueMinor, "currency": currency, "restore_url": restoreUrl });
   },
   /** order_id: internal order identifier */
   /** order_number: store order reference */
@@ -383,9 +383,10 @@ export function createWhisperrEvents(client: WhisperrClientLike) {
   /** checkout_id: pending order id that holds this checkout */
   /** is_signed_in: whether the shopper was signed in */
   /** cart_line_count: lines in the cart */
-  checkoutContactSubmitted(payload: { checkoutId: WhisperrPayloadValue; isSignedIn: WhisperrPayloadValue; cartLineCount: WhisperrPayloadValue }): void {
-    const { checkoutId, isSignedIn, cartLineCount } = payload;
-    emit("checkout_contact_submitted", { "checkout_id": checkoutId, "is_signed_in": isSignedIn, "cart_line_count": cartLineCount });
+  /** checkout_id: the checkout opened at checkout_started; order_id: the pending order the request created */
+  checkoutContactSubmitted(payload: { checkoutId: WhisperrPayloadValue; orderId: WhisperrPayloadValue; isSignedIn: WhisperrPayloadValue; cartLineCount: WhisperrPayloadValue }): void {
+    const { checkoutId, orderId, isSignedIn, cartLineCount } = payload;
+    emit("checkout_contact_submitted", { "checkout_id": checkoutId, "order_id": orderId, "is_signed_in": isSignedIn, "cart_line_count": cartLineCount });
   },
   userLoggedOut(): void {
     emit("user_logged_out", {});

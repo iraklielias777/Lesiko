@@ -79,6 +79,7 @@ const WishlistPage = lazyPage(() => import('./pages/WishlistPage'), m => m.Wishl
 const CartPage = lazyPage(() => import('./pages/CartPage'), m => m.CartPage);
 const CheckoutPage = lazyPage(() => import('./pages/CheckoutPage'), m => m.CheckoutPage);
 const CheckoutRestorePage = lazyPage(() => import('./pages/CheckoutRestorePage'), m => m.CheckoutRestorePage);
+const CartRestorePage = lazyPage(() => import('./pages/CartRestorePage'), m => m.CartRestorePage);
 const OrderConfirmationPage = lazyPage(() => import('./pages/OrderConfirmationPage'), m => m.OrderConfirmationPage);
 const LoginPage = lazyPage(() => import('./pages/LoginPage'), m => m.LoginPage);
 const RegisterPage = lazyPage(() => import('./pages/RegisterPage'), m => m.RegisterPage);
@@ -277,6 +278,7 @@ const App = () => {
                                 <Route path="/delivery" element={<LegalPage pageKey="delivery" />} />
                                 <Route path="/returns" element={<LegalPage pageKey="returns" />} />
                                 <Route path="/cart" element={<CartPage />} />
+                                <Route path="/cart/restore/:cartId" element={<CartRestorePage />} />
                                 <Route path="/checkout" element={<CheckoutPage />} />
                                 <Route path="/checkout/restore/:checkoutId" element={<CheckoutRestorePage />} />
                                 <Route path="/order-confirmation" element={<OrderConfirmationPage />} />

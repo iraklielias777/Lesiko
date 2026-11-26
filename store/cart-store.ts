@@ -15,12 +15,18 @@ interface CartState {
   isOpen: boolean;
   /** Stable id of this cart for Whisperr; a new one starts once an order clears the cart. */
   cartId: string;
+  /** Proves to the server that this browser owns the saved copy of the cart. */
+  cartSecret: string;
+  /** The open checkout of this cart, from the moment the shopper leaves the cart for checkout. */
+  checkoutId: string | null;
 
   addItem: (product: Product, quantity?: number, variant?: ProductVariant) => void;
   removeItem: (itemId: string) => void;
   updateQuantity: (itemId: string, quantity: number) => void;
   toggleCart: () => void;
   clearCart: () => void;
+  /** The current checkout id, starting a checkout when none is open. */
+  startCheckout: () => string;
   /** Pull live catalogue prices (incl. sale price) into persisted cart lines. */
   refreshPrices: () => Promise<void>;
 
@@ -43,6 +49,10 @@ const cartSnapshot = (items: CartItem[]) => {
   };
 };
 
+/** Rebuilds this cart from its saved copy, on any device (pages/CartRestorePage.tsx). */
+export const cartRestoreUrl = (cartId: string) =>
+  typeof window === 'undefined' ? '' : `${window.location.origin}/cart/restore/${cartId}`;
+
 /** The cart as it is now, for every Whisperr cart_updated event. */
 export const cartWhisperrFields = () => {
   const { cartId, items } = useCartStore.getState();
@@ -50,6 +60,7 @@ export const cartWhisperrFields = () => {
     cartId,
     ...cartSnapshot(items),
     currency: useSettingsStore.getState().settings.currency || 'GEL',
+    restoreUrl: cartRestoreUrl(cartId),
   };
 };
 
@@ -58,7 +69,8 @@ export const cartWhisperrFields = () => {
  * drawer. Call only with a non-empty cart.
  */
 export const reportCheckoutStarted = (hasEmail: boolean) => {
-  const { items, getSubtotal } = useCartStore.getState();
+  const { items, getSubtotal, startCheckout } = useCartStore.getState();
+  const checkoutId = startCheckout();
   const settings = useSettingsStore.getState().settings;
   const subtotal = getSubtotal();
   const { shipping, tax, total } = calculateTotals(subtotal, settings);
@@ -77,6 +89,8 @@ export const reportCheckoutStarted = (hasEmail: boolean) => {
     valueMinor: cart.valueMinor,
     hasEmail,
     platform: 'web',
+    checkoutId,
+    restoreUrl: cart.restoreUrl,
   });
 };
 
@@ -93,6 +107,8 @@ export const useCartStore = create<CartState>()(
       items: [],
       isOpen: false,
       cartId: crypto.randomUUID(),
+      cartSecret: crypto.randomUUID(),
+      checkoutId: null,
 
       addItem: (product, quantity = 1, variant) => {
         const existingItem = get().items.find((item) => {
@@ -168,6 +184,7 @@ export const useCartStore = create<CartState>()(
             currency,
             cartId: get().cartId,
             ...cartSnapshot(get().items),
+            restoreUrl: cartRestoreUrl(get().cartId),
           });
         }
       },
@@ -203,7 +220,20 @@ export const useCartStore = create<CartState>()(
 
       toggleCart: () => set((state) => ({ isOpen: !state.isOpen })),
 
-      clearCart: () => set({ items: [], cartId: crypto.randomUUID() }),
+      clearCart: () => set({
+        items: [],
+        cartId: crypto.randomUUID(),
+        cartSecret: crypto.randomUUID(),
+        checkoutId: null,
+      }),
+
+      startCheckout: () => {
+        const open = get().checkoutId;
+        if (open) return open;
+        const checkoutId = crypto.randomUUID();
+        set({ checkoutId });
+        return checkoutId;
+      },
 
       refreshPrices: async () => {
         const { items } = get();
@@ -269,7 +299,12 @@ export const useCartStore = create<CartState>()(
       name: 'lesiko-cart-storage',
       // Only the lines. `isOpen` used to persist too, so a drawer left open
       // reopened itself on the next visit before anything was clicked.
-      partialize: (state) => ({ items: state.items, cartId: state.cartId }),
+      partialize: (state) => ({
+        items: state.items,
+        cartId: state.cartId,
+        cartSecret: state.cartSecret,
+        checkoutId: state.checkoutId,
+      }),
     }
   )
 );
