@@ -227,6 +227,7 @@ export const resources = {
         shippingChanged: "Shipping cost changed. Pick a courier again.",
       },
       auth: {
+        marketingEmailOptIn: "Email me LesiKo news, offers and reminders about my bag. I can unsubscribe at any time.",
         welcomeBack: "Welcome Back",
         signInTitle: "Please enter your details to sign in.",
         createAccount: "Create Account",
@@ -758,6 +759,7 @@ export const resources = {
         shippingChanged: "მიწოდების ღირებულება შეიცვალა. აირჩიეთ კურიერი თავიდან.",
       },
       auth: {
+        marketingEmailOptIn: "მსურს ელფოსტით მივიღო LesiKo-ს სიახლეები, შეთავაზებები და შეხსენებები ჩემი კალათის შესახებ. გამოწერის გაუქმება ნებისმიერ დროს შემიძლია.",
         welcomeBack: "მოგესალმებით",
         signInTitle: "შეიყვანეთ მონაცემები შესასვლელად.",
         createAccount: "რეგისტრაცია",

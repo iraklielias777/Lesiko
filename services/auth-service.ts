@@ -36,8 +36,8 @@ export const AuthService = {
   },
 
   register: async (
-    data: Partial<User> & { password: string },
-  ): Promise<{ user: User; hasSession: boolean }> => {
+    data: Partial<User> & { password: string; marketingEmailOptIn?: boolean },
+  ): Promise<{ user: User; hasSession: boolean; isNewAccount: boolean }> => {
     if (!supabase) throw new Error('Supabase is not configured');
     const { data: authData, error: authError } = await supabase.auth.signUp({
       email: data.email!,
@@ -47,6 +47,7 @@ export const AuthService = {
           firstName: data.firstName,
           lastName: data.lastName,
           skinType: data.skinType,
+          ...(data.marketingEmailOptIn ? { marketingEmailOptInAt: new Date().toISOString() } : {}),
         },
       },
     });
@@ -63,6 +64,8 @@ export const AuthService = {
         role: 'customer',
       }),
       hasSession: !!authData.session,
+      // An already-registered email comes back as a placeholder user with no identities.
+      isNewAccount: (authData.user.identities?.length ?? 1) > 0,
     };
   },
 
@@ -97,7 +100,18 @@ export const AuthService = {
 
   logout: async (): Promise<void> => {
     if (!supabase) return;
+    // Tracked while the shopper is still identified; the SIGNED_OUT handler
+    // in AuthBootstrap resets the SDK afterwards.
+    WhisperrEvents.userLoggedOut();
     await supabase.auth.signOut();
+  },
+
+  /** The signed-in shopper ticked the marketing email box (kept in their auth metadata). */
+  recordMarketingOptIn: async (): Promise<void> => {
+    if (!supabase) return;
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session?.user || session.user.user_metadata?.marketingEmailOptInAt) return;
+    await supabase.auth.updateUser({ data: { marketingEmailOptInAt: new Date().toISOString() } });
   },
 
   getCurrentUser: async (): Promise<User | null> => {

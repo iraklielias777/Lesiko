@@ -5,6 +5,7 @@ import { Product } from '../types';
 import { useToastStore } from './toast-store';
 import i18n from '../i18n';
 import { WhisperrEvents } from '../whisperr-events';
+import { resolvePrice } from '../lib/pricing';
 
 interface WishlistState {
   items: Product[];
@@ -86,6 +87,7 @@ export const useWishlistStore = create<WishlistState>()(
               productSlug: product.slug,
               brandId: product.brand?.id ?? null,
               categorySlug: product.category?.slug ?? null,
+              priceMinor: Math.round(resolvePrice(product).price * 100),
             });
         }
       },

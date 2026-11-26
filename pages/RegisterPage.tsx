@@ -10,11 +10,14 @@ import { useTranslation } from 'react-i18next';
 import { SEO } from '../components/seo/SEO';
 import { usePageSeo } from '../lib/use-seo';
 import { WhisperrEvents } from '../whisperr-events';
+import { useWhisperr } from '@whisperr/react';
+import { identifyShopper } from '../lib/whisperr-identity';
 
 export const RegisterPage = () => {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const login = useAuthStore((state) => state.login);
+  const whisperr = useWhisperr();
   const seo = usePageSeo('register', { title: t('auth.createAccount') });
   const [formData, setFormData] = useState({
     firstName: '',
@@ -26,6 +29,7 @@ export const RegisterPage = () => {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
   const [needsConfirm, setNeedsConfirm] = useState(false);
+  const [marketingOptIn, setMarketingOptIn] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -38,12 +42,21 @@ export const RegisterPage = () => {
     setError('');
 
     try {
-      const { user, hasSession } = await AuthService.register({
+      const { user, hasSession, isNewAccount } = await AuthService.register({
         firstName: formData.firstName,
         lastName: formData.lastName,
         email: formData.email,
         password: formData.password,
+        marketingEmailOptIn: marketingOptIn,
       });
+      if (isNewAccount) {
+        identifyShopper(whisperr, user.id, {
+          email: user.email || formData.email,
+          firstName: formData.firstName,
+          lastName: formData.lastName,
+          emailOptedIn: marketingOptIn,
+        });
+      }
       if (!hasSession) {
         WhisperrEvents.accountAwaitingEmailConfirmation({
           confirmationRequired: true,
@@ -150,6 +163,17 @@ export const RegisterPage = () => {
                 onChange={(e) => setFormData({ ...formData, confirmPassword: e.target.value })}
                 required
               />
+
+              <label className="flex items-start gap-2 text-sm leading-snug text-gray-600 cursor-pointer">
+                <input
+                  type="checkbox"
+                  name="marketingEmailOptIn"
+                  className="mt-0.5 h-4 w-4 shrink-0 rounded border-gray-300 text-brand-green focus:ring-brand-green"
+                  checked={marketingOptIn}
+                  onChange={(e) => setMarketingOptIn(e.target.checked)}
+                />
+                <span>{t('auth.marketingEmailOptIn')}</span>
+              </label>
 
               <Button type="submit" className="w-full h-12 mt-4" isLoading={isLoading}>
                 {t('auth.createAccount')}

@@ -13,6 +13,8 @@ import { WhisperrEvents } from '../whisperr-events';
 interface CartState {
   items: CartItem[];
   isOpen: boolean;
+  /** Stable id of this cart for Whisperr; a new one starts after the cart is emptied. */
+  cartId: string;
 
   addItem: (product: Product, quantity?: number, variant?: ProductVariant) => void;
   removeItem: (itemId: string) => void;
@@ -26,6 +28,21 @@ interface CartState {
   getSubtotal: () => number;
 }
 
+/** The whole cart as Whisperr's cart_updated guide reads it. */
+const cartSnapshot = (items: CartItem[]) => {
+  const lines = items.map(item => ({
+    product_id: item.product.id,
+    variant_id: item.selectedVariant?.id ?? null,
+    quantity: item.quantity,
+    price_minor: Math.round(resolvePrice(item.product, item.selectedVariant).price * 100),
+  }));
+  return {
+    items: JSON.stringify(lines),
+    itemsCount: lines.reduce((sum, line) => sum + line.quantity, 0),
+    valueMinor: lines.reduce((sum, line) => sum + line.price_minor * line.quantity, 0),
+  };
+};
+
 const availableStock = (product: Product, variant?: ProductVariant | null): number => {
   if (variant && typeof variant.inventoryQuantity === 'number') {
     return Math.max(0, variant.inventoryQuantity);
@@ -38,6 +55,7 @@ export const useCartStore = create<CartState>()(
     (set, get) => ({
       items: [],
       isOpen: false,
+      cartId: crypto.randomUUID(),
 
       addItem: (product, quantity = 1, variant) => {
         const existingItem = get().items.find((item) => {
@@ -111,14 +129,17 @@ export const useCartStore = create<CartState>()(
             quantity: addedQty,
             value: resolvePrice(product, variant).price * addedQty,
             currency,
+            cartId: get().cartId,
+            ...cartSnapshot(get().items),
           });
         }
       },
 
       removeItem: (itemId) => {
-        set((state) => ({
-          items: state.items.filter((item) => item.id !== itemId),
-        }));
+        set((state) => {
+          const items = state.items.filter((item) => item.id !== itemId);
+          return items.length ? { items } : { items, cartId: crypto.randomUUID() };
+        });
       },
 
       updateQuantity: (itemId, quantity) => {
@@ -145,7 +166,7 @@ export const useCartStore = create<CartState>()(
 
       toggleCart: () => set((state) => ({ isOpen: !state.isOpen })),
 
-      clearCart: () => set({ items: [] }),
+      clearCart: () => set({ items: [], cartId: crypto.randomUUID() }),
 
       refreshPrices: async () => {
         const { items } = get();
@@ -211,7 +232,7 @@ export const useCartStore = create<CartState>()(
       name: 'lesiko-cart-storage',
       // Only the lines. `isOpen` used to persist too, so a drawer left open
       // reopened itself on the next visit before anything was clicked.
-      partialize: (state) => ({ items: state.items }),
+      partialize: (state) => ({ items: state.items, cartId: state.cartId }),
     }
   )
 );

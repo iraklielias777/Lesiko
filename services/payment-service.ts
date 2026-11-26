@@ -233,6 +233,10 @@ export const PaymentService = {
   getPendingPublicToken: (): string | null =>
     sessionStorage.getItem(PENDING_TOKEN_KEY),
 
+  /** Admin only: the move to paid is reported to Whisperr and Recall server-side. */
+  setPaymentStatus: (orderId: string, paymentStatus: Order['paymentStatus']) =>
+    invokePayments<{ ok: boolean }>('/payment-status', { orderId, paymentStatus }),
+
   getOrderStatus: (orderId: string, publicToken: string) =>
     invokePayments<Order>('/order-status', { orderId, publicToken }),
 

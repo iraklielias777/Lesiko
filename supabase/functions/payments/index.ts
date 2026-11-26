@@ -6,6 +6,8 @@
 // order-status  — confirmation polling for guests; requires orderId + publicToken
 //                 (RLS blocks anon SELECT on orders).
 // lookup        — guest track-order via order number + email.
+// payment-status — staff set an order's payment status; the move to paid
+//                 reports the paid order (admin JWT only).
 //
 // Deploy with verify_jwt disabled: callback has no JWT; create-token /
 // order-status / lookup enforce their own checks.
@@ -629,6 +631,93 @@ const recordPurchases = async (orderId: string) => {
   }
 };
 
+/** order_paid_confirmed in the shape Whisperr's core value reads: money in minor units. */
+const sendOrderPaid = async (orderId: string, paymentId: string, gatewayOrderStatus: 'approved' | 'manual') => {
+  const { data: order } = await admin
+    .from('orders')
+    .select('total, discount_amount, order_items (product_id, quantity, price)')
+    .eq('id', orderId)
+    .maybeSingle();
+  if (!order) return;
+  const { currency } = await loadStoreSettings();
+  const discountMinor = Math.round(Number(order.discount_amount || 0) * 100);
+  const items = (order.order_items || []).map((item: { product_id: string; quantity: number; price: number }) => ({
+    product_id: item.product_id,
+    quantity: Number(item.quantity) || 0,
+    price_minor: Math.round(Number(item.price) * 100),
+  }));
+  trackOrder(orderId, (events) => events.orderPaidConfirmed({
+    orderId,
+    paymentId,
+    gatewayOrderStatus,
+    valueMinor: Math.round(Number(order.total) * 100),
+    currency,
+    items: JSON.stringify(items),
+    isDiscounted: discountMinor > 0,
+    discountMinor,
+  }));
+};
+
+const bearer = (req: Request) =>
+  (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '').trim();
+
+const isAdmin = async (req: Request): Promise<boolean> => {
+  const token = bearer(req);
+  if (!token || token === ANON_KEY) return false;
+  if (token === SERVICE_ROLE_KEY) return true;
+  const userClient = createClient(SUPABASE_URL, ANON_KEY, {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: { headers: { Authorization: `Bearer ${token}` } },
+  });
+  const { data: userData } = await userClient.auth.getUser();
+  const userId = userData.user?.id;
+  if (!userId) return false;
+  const { data: profile } = await admin.from('profiles').select('role').eq('id', userId).maybeSingle();
+  return profile?.role === 'admin';
+};
+
+/**
+ * Staff set an order's payment status from Admin → Orders. The live store takes
+ * payment outside Flitt (agreed over chat), so this is where most orders become
+ * paid: the first move to paid reports order_paid_confirmed and ends the cart at
+ * Recall, exactly once.
+ */
+const setPaymentStatus = async (req: Request): Promise<Response> => {
+  if (!(await isAdmin(req))) return json({ error: 'Forbidden' }, 403);
+  const body = await parseBody(req);
+  const orderId = String(body.orderId ?? '');
+  const paymentStatus = String(body.paymentStatus ?? '');
+  if (!orderId || !['pending', 'paid', 'failed'].includes(paymentStatus)) {
+    return json({ error: 'orderId and paymentStatus (pending, paid or failed) are required' }, 400);
+  }
+
+  if (paymentStatus !== 'paid') {
+    const { error } = await admin.from('orders').update({ payment_status: paymentStatus }).eq('id', orderId);
+    if (error) throw error;
+    return json({ ok: true });
+  }
+
+  const { data: changed, error } = await admin
+    .from('orders')
+    .update({ payment_status: 'paid' })
+    .eq('id', orderId)
+    .neq('payment_status', 'paid')
+    .select('id');
+  if (error) throw error;
+  if (changed?.length) {
+    await sendOrderPaid(orderId, '', 'manual');
+    EdgeRuntime.waitUntil(
+      recall.endOrder(orderId).catch((err) => console.error('recall order.placed failed', err)),
+    );
+    try {
+      await recordPurchases(orderId);
+    } catch (err) {
+      console.error('recordPurchases failed', err);
+    }
+  }
+  return json({ ok: true });
+};
+
 const applyCallback = async (
   orderId: string,
   currentStatus: string,
@@ -659,11 +748,11 @@ const applyCallback = async (
   if (paymentStatus === 'paid') {
     // Verified gateway approval, already written to the order row.
     if (!paymentUpdateError) {
-      trackOrder(orderId, (events) => events.orderPaidConfirmed({
-        orderId,
-        paymentId: paymentId ?? '',
-        gatewayOrderStatus: orderStatusValue,
-      }));
+      try {
+        await sendOrderPaid(orderId, paymentId ?? '', 'approved');
+      } catch (err) {
+        console.error('order paid event failed', err);
+      }
       EdgeRuntime.waitUntil(
         recall.endOrder(orderId).catch((err) => console.error('recall order.placed failed', err)),
       );
@@ -811,11 +900,11 @@ Deno.serve(async (req) => {
     if (req.method === 'POST' && route.startsWith('/lookup')) {
       return await lookupOrder(req);
     }
+    if (req.method === 'POST' && route.startsWith('/payment-status')) {
+      return await setPaymentStatus(req);
+    }
 
-    // Unused but silences the unused import lint if ANON_KEY is reserved for later.
-    void ANON_KEY;
-
-    return json({ error: 'Not found. Try /create-token, /callback, /order-status or /lookup' }, 404);
+    return json({ error: 'Not found. Try /create-token, /callback, /order-status, /lookup or /payment-status' }, 404);
   } catch (error) {
     console.error('payments function failed', error);
     return json({ error: error instanceof Error ? error.message : 'Unexpected error' }, 500);

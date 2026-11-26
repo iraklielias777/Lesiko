@@ -181,6 +181,11 @@ export const ProductListingPage = () => {
           page: currentPage,
           resultTotal: data.total,
           productIds: data.products.map(p => p.id).join(','),
+          collectionId: isBrandPage && slug
+            ? `brand:${slug}`
+            : isSalePage
+              ? 'sale'
+              : slug && slug !== 'shop-all' ? `category:${slug}` : 'all',
         });
       } else {
         WhisperrEvents.catalogFiltersReturnNoResults(selection);

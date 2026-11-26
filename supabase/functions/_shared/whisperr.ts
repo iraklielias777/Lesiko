@@ -11,8 +11,9 @@ type TrackerOptions = {
   fetch?: WhisperrOptions['fetch'];
 };
 
-/** Match the account association used by Lesiko's order history/RLS. Emails
- * stay in Lesiko; only the stable customer UUID is sent to Whisperr. */
+/** Match the account association used by Lesiko's order history/RLS, then the
+ * guest id the browser identified at checkout. Emails stay in Lesiko; only the
+ * stable customer UUID is sent to Whisperr. */
 export async function resolveOrderCustomerId(admin: SupabaseClient, orderId: string): Promise<string | null> {
   const { data: order, error: orderError } = await admin
     .from('orders').select('user_id, customer_email').eq('id', orderId).maybeSingle();
@@ -26,7 +27,12 @@ export async function resolveOrderCustomerId(admin: SupabaseClient, orderId: str
     .from('profiles').select('id').ilike('email', pattern)
     .eq('role', 'customer').maybeSingle();
   if (customerError) throw new Error('customer lookup failed');
-  return customer?.id ?? null;
+  if (customer?.id) return customer.id;
+  // A guest the browser identified at checkout (analytics /guest).
+  const { data: guest, error: guestError } = await admin
+    .from('whisperr_guests').select('id').eq('email', email.toLowerCase()).maybeSingle();
+  if (guestError) throw new Error('guest lookup failed');
+  return guest?.id ?? null;
 }
 
 /** Each task owns its SDK queue and customer identity. No shared browser

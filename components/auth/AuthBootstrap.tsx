@@ -5,6 +5,7 @@ import { AuthService } from '../../services/auth-service';
 import { useAuthStore } from '../../store/auth-store';
 import { supabase } from '../../lib/supabase';
 import { User } from '../../types';
+import { identifyShopper } from '../../lib/whisperr-identity';
 
 /**
  * Keeps the Zustand auth store aligned with the Supabase session on load
@@ -17,26 +18,15 @@ export const AuthBootstrap = () => {
 
   /**
    * Shoppers are the audience here; the admin role is the store operator and is
-   * deliberately left unidentified. Only profile fields the app already holds
-   * are sent, and no contact channel is declared because the app stores no
-   * marketing opt-in flag — consent is never inferred from an address on file.
+   * deliberately left unidentified.
    */
-  const identifyShopper = useCallback((user: User) => {
-    if (!whisperr || user.role === 'admin') return;
-    const name = [user.firstName, user.lastName].filter(Boolean).join(' ').trim();
-    // Only an explicit, stored language choice overrides the SDK's device locale.
-    let locale: string | null = null;
-    try { locale = localStorage.getItem('i18nextLng'); } catch { /* ignore */ }
-    try {
-      whisperr.identify(user.id, {
-        traits: {
-          ...(name ? { name } : {}),
-          ...(locale ? { locale } : {}),
-        },
-      });
-    } catch { /* analytics must never break the app */ }
+  const identifyUser = useCallback((user: User) => {
+    if (user.role === 'admin') return;
+    identifyShopper(whisperr, user.id, user);
   }, [whisperr]);
 
+  // Only a real sign-out forgets the shopper. Resetting on every signed-out
+  // page load would also drop a guest identified at checkout.
   const resetShopper = useCallback(() => {
     if (!whisperr) return;
     try { whisperr.reset(); } catch { /* analytics must never break the app */ }
@@ -51,16 +41,12 @@ export const AuthBootstrap = () => {
         if (!active) return;
         if (user) {
           login(user);
-          identifyShopper(user);
+          identifyUser(user);
         } else {
           logout();
-          resetShopper();
         }
       } catch {
-        if (active) {
-          logout();
-          resetShopper();
-        }
+        if (active) logout();
       }
     };
 
@@ -68,10 +54,10 @@ export const AuthBootstrap = () => {
 
     if (!supabase) return () => { active = false; };
 
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
       if (!session) {
         logout();
-        resetShopper();
+        if (event === 'SIGNED_OUT') resetShopper();
         return;
       }
       // Defer so getSession inside getCurrentUser sees the new token.
@@ -79,10 +65,9 @@ export const AuthBootstrap = () => {
         if (!active) return;
         if (user) {
           login(user);
-          identifyShopper(user);
+          identifyUser(user);
         } else {
           logout();
-          resetShopper();
         }
       });
     });
@@ -91,7 +76,7 @@ export const AuthBootstrap = () => {
       active = false;
       subscription.unsubscribe();
     };
-  }, [login, logout, identifyShopper, resetShopper]);
+  }, [login, logout, identifyUser, resetShopper]);
 
   return null;
 };

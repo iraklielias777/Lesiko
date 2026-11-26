@@ -53,11 +53,16 @@ export function createWhisperrEvents(client: WhisperrClientLike) {
     emit("customer_signed_in", { "account_role": accountRole, "account_creation_date": accountCreationDate, "skin_type": skinType });
   },
   /** order_id: internal order identifier */
-  /** payment_id: gateway payment identifier */
-  /** gateway_order_status: verified gateway payment status */
-  orderPaidConfirmed(payload: { orderId: WhisperrPayloadValue; paymentId: WhisperrPayloadValue; gatewayOrderStatus: WhisperrPayloadValue }): void {
-    const { orderId, paymentId, gatewayOrderStatus } = payload;
-    emit("order_paid_confirmed", { "order_id": orderId, "payment_id": paymentId, "gateway_order_status": gatewayOrderStatus });
+  /** payment_id: gateway payment identifier (empty when staff confirmed payment) */
+  /** gateway_order_status: approved (Flitt) or manual (staff confirmed) */
+  /** value_minor: order total in minor units */
+  /** currency: ISO 4217 code */
+  /** items: JSON list of product_id, variant_id, quantity, price_minor */
+  /** is_discounted: whether a discount applied */
+  /** discount_minor: discount in minor units */
+  orderPaidConfirmed(payload: { orderId: WhisperrPayloadValue; paymentId: WhisperrPayloadValue; gatewayOrderStatus: WhisperrPayloadValue; valueMinor: WhisperrPayloadValue; currency: WhisperrPayloadValue; items: WhisperrPayloadValue; isDiscounted: WhisperrPayloadValue; discountMinor: WhisperrPayloadValue }): void {
+    const { orderId, paymentId, gatewayOrderStatus, valueMinor, currency, items, isDiscounted, discountMinor } = payload;
+    emit("order_paid_confirmed", { "order_id": orderId, "payment_id": paymentId, "gateway_order_status": gatewayOrderStatus, "value_minor": valueMinor, "currency": currency, "items": items, "is_discounted": isDiscounted, "discount_minor": discountMinor });
   },
   /** items: basket product IDs, variant IDs, and quantities */
   /** value: basket subtotal */
@@ -82,9 +87,10 @@ export function createWhisperrEvents(client: WhisperrClientLike) {
   /** page: listing page number */
   /** result_total: total matching products */
   /** product_ids: shown product identifiers */
-  catalogBrowsedWithResults(payload: { categorySlugs: WhisperrPayloadValue; brandSlugs: WhisperrPayloadValue; skinTypeKeys: WhisperrPayloadValue; priceMin: WhisperrPayloadValue; priceMax: WhisperrPayloadValue; sort: WhisperrPayloadValue; page: WhisperrPayloadValue; resultTotal: WhisperrPayloadValue; productIds: WhisperrPayloadValue }): void {
-    const { categorySlugs, brandSlugs, skinTypeKeys, priceMin, priceMax, sort, page, resultTotal, productIds } = payload;
-    emit("catalog_browsed_with_results", { "category_slugs": categorySlugs, "brand_slugs": brandSlugs, "skin_type_keys": skinTypeKeys, "price_min": priceMin, "price_max": priceMax, "sort": sort, "page": page, "result_total": resultTotal, "product_ids": productIds });
+  /** collection_id: the listing shown: category:<slug>, brand:<slug>, sale or all */
+  catalogBrowsedWithResults(payload: { categorySlugs: WhisperrPayloadValue; brandSlugs: WhisperrPayloadValue; skinTypeKeys: WhisperrPayloadValue; priceMin: WhisperrPayloadValue; priceMax: WhisperrPayloadValue; sort: WhisperrPayloadValue; page: WhisperrPayloadValue; resultTotal: WhisperrPayloadValue; productIds: WhisperrPayloadValue; collectionId: WhisperrPayloadValue }): void {
+    const { categorySlugs, brandSlugs, skinTypeKeys, priceMin, priceMax, sort, page, resultTotal, productIds, collectionId } = payload;
+    emit("catalog_browsed_with_results", { "category_slugs": categorySlugs, "brand_slugs": brandSlugs, "skin_type_keys": skinTypeKeys, "price_min": priceMin, "price_max": priceMax, "sort": sort, "page": page, "result_total": resultTotal, "product_ids": productIds, "collection_id": collectionId });
   },
   /** failure_category: categorized payment-form startup failure */
   /** cart_total: current checkout total */
@@ -115,17 +121,21 @@ export function createWhisperrEvents(client: WhisperrClientLike) {
   /** quantity: quantity added */
   /** value: added item value */
   /** currency: item currency */
-  addToCart(payload: { productId: WhisperrPayloadValue; variantId: WhisperrPayloadValue; quantity: WhisperrPayloadValue; value: WhisperrPayloadValue; currency: WhisperrPayloadValue }): void {
-    const { productId, variantId, quantity, value, currency } = payload;
-    emit("add_to_cart", { "product_id": productId, "variant_id": variantId, "quantity": quantity, "value": value, "currency": currency });
+  /** cart_id: stable id of this cart */
+  /** items: JSON list of the whole cart: product_id, variant_id, quantity, price_minor */
+  /** items_count: total units in the cart */
+  /** value_minor: cart subtotal in minor units */
+  addToCart(payload: { productId: WhisperrPayloadValue; variantId: WhisperrPayloadValue; quantity: WhisperrPayloadValue; value: WhisperrPayloadValue; currency: WhisperrPayloadValue; cartId: WhisperrPayloadValue; items: WhisperrPayloadValue; itemsCount: WhisperrPayloadValue; valueMinor: WhisperrPayloadValue }): void {
+    const { productId, variantId, quantity, value, currency, cartId, items, itemsCount, valueMinor } = payload;
+    emit("add_to_cart", { "product_id": productId, "variant_id": variantId, "quantity": quantity, "value": value, "currency": currency, "cart_id": cartId, "items": items, "items_count": itemsCount, "value_minor": valueMinor });
   },
   /** product_id: saved product identifier */
   /** product_slug: saved product slug */
   /** brand_id: product brand identifier */
   /** category_slug: product category identifier */
-  productAddedToWishlist(payload: { productId: WhisperrPayloadValue; productSlug: WhisperrPayloadValue; brandId: WhisperrPayloadValue; categorySlug: WhisperrPayloadValue }): void {
-    const { productId, productSlug, brandId, categorySlug } = payload;
-    emit("product_added_to_wishlist", { "product_id": productId, "product_slug": productSlug, "brand_id": brandId, "category_slug": categorySlug });
+  productAddedToWishlist(payload: { productId: WhisperrPayloadValue; productSlug: WhisperrPayloadValue; brandId: WhisperrPayloadValue; categorySlug: WhisperrPayloadValue; priceMinor: WhisperrPayloadValue }): void {
+    const { productId, productSlug, brandId, categorySlug, priceMinor } = payload;
+    emit("product_added_to_wishlist", { "product_id": productId, "product_slug": productSlug, "brand_id": brandId, "category_slug": categorySlug, "price_minor": priceMinor });
   },
   /** product_id: previously ordered product identifier */
   /** variant_id: previously ordered variant identifier when applicable */
@@ -363,6 +373,23 @@ export function createWhisperrEvents(client: WhisperrClientLike) {
   checkoutBlockedByStockShort(payload: { orderId: WhisperrPayloadValue; orderNumber: WhisperrPayloadValue; blockReason: WhisperrPayloadValue }): void {
     const { orderId, orderNumber, blockReason } = payload;
     emit("checkout_blocked_by_stock_short", { "order_id": orderId, "order_number": orderNumber, "block_reason": blockReason });
+  },
+  /** checkout_id: pending order id that holds this checkout */
+  /** is_signed_in: whether the shopper was signed in */
+  /** cart_line_count: lines in the cart */
+  checkoutContactSubmitted(payload: { checkoutId: WhisperrPayloadValue; isSignedIn: WhisperrPayloadValue; cartLineCount: WhisperrPayloadValue }): void {
+    const { checkoutId, isSignedIn, cartLineCount } = payload;
+    emit("checkout_contact_submitted", { "checkout_id": checkoutId, "is_signed_in": isSignedIn, "cart_line_count": cartLineCount });
+  },
+  userLoggedOut(): void {
+    emit("user_logged_out", {});
+  },
+  /** order_id: internal order identifier */
+  /** cancel_reason: who cancelled the order */
+  /** has_courier_job: whether a courier job existed */
+  orderCancelled(payload: { orderId: WhisperrPayloadValue; cancelReason: WhisperrPayloadValue; hasCourierJob: WhisperrPayloadValue }): void {
+    const { orderId, cancelReason, hasCourierJob } = payload;
+    emit("order_cancelled", { "order_id": orderId, "cancel_reason": cancelReason, "has_courier_job": hasCourierJob });
   },
   };
 }

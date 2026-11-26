@@ -1,5 +1,6 @@
 // Anonymous storefront counts. The browser posts a small batch; this function
 // writes daily totals only. Purchases are recorded by the payments function.
+// /guest returns the store's stable customer id for a guest's checkout email.
 // Deploy with verify_jwt disabled.
 
 import 'jsr:@supabase/functions-js/edge-runtime.d.ts';
@@ -39,6 +40,33 @@ const text = (value: unknown, max: number) =>
 
 const done = (status = 204) => new Response(null, { status, headers: CORS });
 
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+/**
+ * The store's own customer id for a guest at the checkout contact step: one
+ * stable id per email, so Whisperr never keys a person on the address itself.
+ * Account holders are identified with their auth user id in the browser.
+ */
+const guestId = async (body: Record<string, unknown> | null): Promise<Response> => {
+  const email = text(body?.email, 160).toLowerCase();
+  if (!EMAIL.test(email)) return new Response(JSON.stringify({ error: 'email' }), { status: 422, headers: { ...CORS, 'Content-Type': 'application/json' } });
+  const { error: insertError } = await admin
+    .from('whisperr_guests')
+    .upsert({ email }, { onConflict: 'email', ignoreDuplicates: true });
+  if (body?.emailOptedIn === true) {
+    await admin.from('whisperr_guests')
+      .update({ email_opted_in_at: new Date().toISOString() })
+      .eq('email', email)
+      .is('email_opted_in_at', null);
+  }
+  const { data, error } = await admin.from('whisperr_guests').select('id').eq('email', email).maybeSingle();
+  if (insertError || error || !data) {
+    console.error('whisperr guest id', insertError?.message ?? error?.message);
+    return done(500);
+  }
+  return new Response(JSON.stringify({ id: data.id }), { headers: { ...CORS, 'Content-Type': 'application/json' } });
+};
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return done();
   if (req.method !== 'POST') return new Response('Method not allowed', { status: 405, headers: CORS });
@@ -50,6 +78,7 @@ Deno.serve(async (req) => {
   if (!allow(ip)) return done(429);
 
   const body = await req.json().catch(() => null);
+  if (new URL(req.url).pathname.endsWith('/guest')) return await guestId(body);
   const session = text(body?.session, 80);
   const events = Array.isArray(body?.events) ? body.events.slice(0, MAX_BATCH) : [];
   if (!session || events.length === 0) return done();

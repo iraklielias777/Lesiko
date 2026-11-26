@@ -7,6 +7,7 @@ import { BrandService } from '../services/brand-service';
 import { ContentService, DEFAULT_STORE_SETTINGS } from '../services/content-service';
 import { OrderService } from '../services/order-service';
 import { DeliveryService } from '../services/delivery-service';
+import { PaymentService } from '../services/payment-service';
 import { supabase } from '../lib/supabase';
 import { invalidateCategories } from '../lib/use-categories';
 import { useSettingsStore } from './settings-store';
@@ -174,7 +175,7 @@ export const useAdminStore = create<AdminState>((set, get) => ({
   },
 
   updatePaymentStatus: async (orderId, paymentStatus) => {
-    await OrderService.updatePaymentStatus(orderId, paymentStatus);
+    await PaymentService.setPaymentStatus(orderId, paymentStatus);
     set((state) => ({
       orders: state.orders.map(o => o.id === orderId ? { ...o, paymentStatus } : o)
     }));

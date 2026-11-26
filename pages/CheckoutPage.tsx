@@ -10,6 +10,7 @@ import { Button } from '../components/ui/Button';
 import { OrderSummary } from '../components/checkout/OrderSummary';
 import { cartCheckoutFingerprint, PaymentService } from '../services/payment-service';
 import { AddressService } from '../services/address-service';
+import { AuthService } from '../services/auth-service';
 import { CourierQuoteOption, DeliveryService, QuoteResponse } from '../services/delivery-service';
 import { Address, Order, SavedAddress, ShippingQuote } from '../types';
 import { SEO } from '../components/seo/SEO';
@@ -19,6 +20,8 @@ import { itemsOfCart, track } from '../lib/analytics';
 import { WhisperrEvents } from '../whisperr-events';
 import { openRecall } from '../lib/recall';
 import { RecallCheckout } from '../lib/recall-checkout';
+import { useWhisperr } from '@whisperr/react';
+import { identifyGuest, identifyShopper } from '../lib/whisperr-identity';
 import { resolvePrice } from '../lib/pricing';
 import { WelcomeOfferService } from '../services/welcome-offer-service';
 
@@ -35,6 +38,7 @@ export const CheckoutPage = () => {
   const { items, getSubtotal, refreshPrices } = useCartStore();
   const { user, isAuthenticated } = useAuthStore();
   const settings = useSettingsStore(s => s.settings);
+  const whisperr = useWhisperr();
   const [step, setStep] = useState<CheckoutStep>('shipping');
   const [isLoading, setIsLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(true);
@@ -58,6 +62,7 @@ export const CheckoutPage = () => {
   const [selectedAddressId, setSelectedAddressId] = useState<string>('new');
   const [saveAddress, setSaveAddress] = useState(false);
   const [recallConsent, setRecallConsent] = useState(false);
+  const [marketingOptIn, setMarketingOptIn] = useState(false);
   const [quoting, setQuoting] = useState(false);
   const [quoteResult, setQuoteResult] = useState<QuoteResponse | null>(null);
   const [selectedCourier, setSelectedCourier] = useState<CourierQuoteOption | null>(null);
@@ -304,6 +309,14 @@ export const CheckoutPage = () => {
       }
     }
     RecallCheckout.saveForm(address, recallConsent, items);
+    if (isAuthenticated && user) {
+      if (user.role !== 'admin') {
+        identifyShopper(whisperr, user.id, { ...address, email: user.email, emailOptedIn: marketingOptIn });
+        if (marketingOptIn) void AuthService.recordMarketingOptIn();
+      }
+    } else {
+      void identifyGuest(whisperr, { ...address, emailOptedIn: marketingOptIn });
+    }
     setStep('request');
     window.scrollTo(0, 0);
   };
@@ -356,6 +369,11 @@ export const CheckoutPage = () => {
         );
         PaymentService.rememberPendingCheckout(created.orderId, fingerprint, created.publicToken);
         RecallCheckout.orderRequested(created.orderId, created.publicToken);
+        WhisperrEvents.checkoutContactSubmitted({
+          checkoutId: created.orderId,
+          isSignedIn: isAuthenticated,
+          cartLineCount: items.length,
+        });
         setCreatedRequest(created);
         setPendingOrderId(created.orderId);
         setChargedTotal(created.total);
@@ -437,6 +455,13 @@ export const CheckoutPage = () => {
         if (!tokenResult.publicToken) throw new Error('Missing order access token');
         PaymentService.rememberPendingCheckout(tokenResult.orderId, fingerprint, tokenResult.publicToken);
         RecallCheckout.linkOrder(tokenResult.orderId, tokenResult.publicToken);
+        if (tokenResult.orderId !== reuseOrderId) {
+          WhisperrEvents.checkoutContactSubmitted({
+            checkoutId: tokenResult.orderId,
+            isSignedIn: isAuthenticated,
+            cartLineCount: items.length,
+          });
+        }
 
         failureCategory = 'payment_widget_mount_failed';
         await new Promise((r) => requestAnimationFrame(() => r(null)));
@@ -542,6 +567,16 @@ export const CheckoutPage = () => {
                       value={address.email}
                       onChange={(e) => setAddress({ ...address, email: e.target.value })}
                     />
+                    <label className="mt-2 flex items-start gap-2 text-xs leading-snug text-gray-600 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        name="marketingEmailOptIn"
+                        className="mt-0.5 h-4 w-4 shrink-0 rounded border-gray-300 text-brand-green focus:ring-brand-green"
+                        checked={marketingOptIn}
+                        onChange={(e) => setMarketingOptIn(e.target.checked)}
+                      />
+                      <span>{t('auth.marketingEmailOptIn')}</span>
+                    </label>
                   </div>
 
                   <div className="grid grid-cols-2 gap-4">

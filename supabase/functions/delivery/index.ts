@@ -516,10 +516,17 @@ const handleCancel = async (req: Request): Promise<Response> => {
 
   const { data: order } = await admin
     .from('orders')
-    .select('id, qs_order_id, qs_status')
+    .select('id, qs_order_id, qs_status, status, payment_status')
     .eq('id', orderId)
     .maybeSingle();
   if (!order) return json({ error: 'Order not found' }, 404);
+  if (order.status === 'Cancelled' && order.payment_status === 'paid') {
+    trackOrder(orderId, (events) => events.orderCancelled({
+      orderId,
+      cancelReason: 'store',
+      hasCourierJob: !!order.qs_order_id,
+    }));
+  }
   if (!order.qs_order_id) return json({ ok: true, skipped: true });
 
   const current = String(order.qs_status || '');

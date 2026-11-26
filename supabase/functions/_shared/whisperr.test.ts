@@ -20,9 +20,11 @@ function fixture(overrides: Partial<Parameters<typeof createOrderWhisperrTracker
   return { track, tasks, warnings, requests };
 }
 
+const PAID = { valueMinor: 1000, currency: 'GEL', items: '[]', isDiscounted: false, discountMinor: 0 };
+
 Deno.test('server tasks send with the correct customer identity and finish their flush', async () => {
   const f = fixture();
-  f.track('a', (events) => events.orderPaidConfirmed({ orderId: 'a', paymentId: 'p1', gatewayOrderStatus: 'approved' }));
+  f.track('a', (events) => events.orderPaidConfirmed({ orderId: 'a', paymentId: 'p1', gatewayOrderStatus: 'approved', ...PAID }));
   f.track('b', (events) => events.orderDelivered({ orderId: 'b', courierShipmentId: 42, courierStatus: 'Delivered', orderStatus: 'Delivered' }));
   assert.equal(f.tasks.length, 2);
   await Promise.all(f.tasks);
@@ -40,7 +42,7 @@ Deno.test('server tasks send with the correct customer identity and finish their
 Deno.test('missing and publishable server credentials skip sending and warn without secrets', async () => {
   for (const apiKey of [undefined, 'wpk_test_browser']) {
     const f = fixture({ apiKey, resolveCustomerId: () => { throw new Error('must not query'); } });
-    for (let i = 0; i < 2; i++) f.track('a', (events) => events.orderPaidConfirmed({ orderId: 'a', paymentId: '', gatewayOrderStatus: 'approved' }));
+    for (let i = 0; i < 2; i++) f.track('a', (events) => events.orderPaidConfirmed({ orderId: 'a', paymentId: '', gatewayOrderStatus: 'approved', ...PAID }));
     await Promise.all(f.tasks);
     assert.equal(f.requests.length, 0);
     assert.equal(f.warnings.length, 1);
@@ -52,7 +54,7 @@ Deno.test('missing and publishable server credentials skip sending and warn with
 Deno.test('unmatched guests and lookup errors cannot create guessed customer identities', async () => {
   for (const resolveCustomerId of [async () => null, async () => { throw new Error('private@example.com'); }]) {
     const f = fixture({ resolveCustomerId });
-    f.track('a', (events) => events.orderPaidConfirmed({ orderId: 'a', paymentId: '', gatewayOrderStatus: 'approved' }));
+    f.track('a', (events) => events.orderPaidConfirmed({ orderId: 'a', paymentId: '', gatewayOrderStatus: 'approved', ...PAID }));
     await Promise.all(f.tasks);
     assert.equal(f.requests.length, 0);
     assert.equal(f.warnings.length, 1);
@@ -62,7 +64,7 @@ Deno.test('unmatched guests and lookup errors cannot create guessed customer ide
 
 Deno.test('API rejection is observable and does not reject the background task', async () => {
   const f = fixture({ fetch: async () => ({ ok: false, status: 401 }) });
-  f.track('a', (events) => events.orderPaidConfirmed({ orderId: 'a', paymentId: '', gatewayOrderStatus: 'approved' }));
+  f.track('a', (events) => events.orderPaidConfirmed({ orderId: 'a', paymentId: '', gatewayOrderStatus: 'approved', ...PAID }));
   await Promise.all(f.tasks);
   assert.ok(f.warnings.some(message => message.includes('(auth)')));
   assert.ok(f.warnings.every(message => !message.includes('wrk_test_server')));
@@ -73,7 +75,7 @@ Deno.test('server factories do not replace or drain the browser binding', () => 
   const server: string[] = [];
   bindWhisperr({ track: (event) => { browser.push(event); } });
   const events = createWhisperrEvents({ track: (event) => { server.push(event); } });
-  events.orderPaidConfirmed({ orderId: 'a', paymentId: '', gatewayOrderStatus: 'approved' });
+  events.orderPaidConfirmed({ orderId: 'a', paymentId: '', gatewayOrderStatus: 'approved', ...PAID });
   WhisperrEvents.passwordResetCompleted({ resetOutcome: 'completed' });
   assert.deepEqual(browser, ['password_reset_completed']);
   assert.deepEqual(server, ['order_paid_confirmed']);
@@ -99,4 +101,27 @@ Deno.test('order lookup uses an exact account email match, excludes admins, and 
     ['profiles', 'email', 'customer\\_1\\%name@example.com'],
     ['profiles', 'role', 'customer'],
   ]);
+});
+
+Deno.test('a guest order resolves to the id the checkout issued for that email', async () => {
+  const filters: unknown[][] = [];
+  const rows: Record<string, unknown> = {
+    orders: { user_id: null, customer_email: 'Guest@Example.com' },
+    profiles: null,
+    whisperr_guests: { id: 'guest-id' },
+  };
+  const fakeAdmin = {
+    from(table: string) {
+      const chain = {
+        select: () => chain,
+        eq: (field: string, value: string) => { filters.push([table, field, value]); return chain; },
+        ilike: (field: string, value: string) => { filters.push([table, field, value]); return chain; },
+        maybeSingle: async () => ({ data: rows[table], error: null }),
+      };
+      return chain;
+    },
+  };
+  const id = await resolveOrderCustomerId(fakeAdmin as unknown as Parameters<typeof resolveOrderCustomerId>[0], 'order-id');
+  assert.equal(id, 'guest-id');
+  assert.deepEqual(filters.at(-1), ['whisperr_guests', 'email', 'guest@example.com']);
 });
