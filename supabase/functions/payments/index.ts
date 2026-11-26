@@ -13,6 +13,8 @@
 import 'jsr:@supabase/functions-js/edge-runtime.d.ts';
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 import { createOrderWhisperrTracker, resolveOrderCustomerId } from '../_shared/whisperr.ts';
+import { resolveUnitPrice } from '../_shared/pricing.ts';
+import { createRecallWebhook } from '../_shared/recall-webhook.ts';
 
 declare const EdgeRuntime: { waitUntil(task: Promise<unknown>): void };
 
@@ -34,6 +36,13 @@ const admin = createClient(SUPABASE_URL, SERVICE_ROLE_KEY, {
 const trackOrder = createOrderWhisperrTracker({
   apiKey: Deno.env.get('WHISPERR_INGESTION_API_KEY'),
   resolveCustomerId: (orderId) => resolveOrderCustomerId(admin, orderId),
+  waitUntil: (task) => EdgeRuntime.waitUntil(task),
+});
+
+const recall = createRecallWebhook({
+  admin,
+  url: Deno.env.get('RECALL_WEBHOOK_URL'),
+  secret: Deno.env.get('RECALL_WEBHOOK_SECRET'),
   waitUntil: (task) => EdgeRuntime.waitUntil(task),
 });
 
@@ -153,35 +162,6 @@ const invokeDelivery = async (
   });
   const json = await res.json().catch(() => ({}));
   return { ok: res.ok, status: res.status, ...(json && typeof json === 'object' ? json as Record<string, unknown> : {}) };
-};
-
-/**
- * Mirror of lib/pricing.ts resolvePrice(): the amount charged must be the
- * amount the storefront showed. Keep the two in step. A variant with no price
- * follows the product; a variant with its own compare-at above its price is
- * on sale by itself; a variant priced exactly at the product's compare-at is
- * the old price copied into every shade and follows the product's sale; any
- * other variant price stands on its own.
- */
-const money = (value: unknown): number | null => {
-  if (value == null || value === '') return null;
-  const n = Number(value);
-  return Number.isFinite(n) && n >= 0 ? n : null;
-};
-
-const resolveUnitPrice = (
-  product: { price?: unknown; compare_at_price?: unknown },
-  variant?: Record<string, unknown>,
-): number => {
-  const base = money(product.price) ?? 0;
-  const compareRaw = money(product.compare_at_price);
-  const baseCompare = compareRaw != null && compareRaw > base ? compareRaw : null;
-  const variantPrice = variant ? money(variant.price) : null;
-  if (variantPrice == null) return base;
-  const variantCompare = variant ? money(variant.compareAtPrice ?? variant.compare_at_price) : null;
-  if (variantCompare != null && variantCompare > variantPrice) return variantPrice;
-  if (baseCompare != null && Math.abs(variantPrice - baseCompare) < 0.005) return base;
-  return variantPrice;
 };
 
 class StockError extends Error {
@@ -684,6 +664,9 @@ const applyCallback = async (
         paymentId: paymentId ?? '',
         gatewayOrderStatus: orderStatusValue,
       }));
+      EdgeRuntime.waitUntil(
+        recall.endOrder(orderId).catch((err) => console.error('recall order.placed failed', err)),
+      );
     }
     // Until email is wired up this is how the merchant learns a sale happened.
     await alert('order_paid', 'info',

@@ -18,6 +18,7 @@ import { splitWordmark } from '../lib/wordmark';
 import { itemsOfCart, track } from '../lib/analytics';
 import { WhisperrEvents } from '../whisperr-events';
 import { openRecall } from '../lib/recall';
+import { RecallCheckout } from '../lib/recall-checkout';
 import { resolvePrice } from '../lib/pricing';
 import { WelcomeOfferService } from '../services/welcome-offer-service';
 
@@ -56,6 +57,7 @@ export const CheckoutPage = () => {
   const [savedAddresses, setSavedAddresses] = useState<SavedAddress[]>([]);
   const [selectedAddressId, setSelectedAddressId] = useState<string>('new');
   const [saveAddress, setSaveAddress] = useState(false);
+  const [recallConsent, setRecallConsent] = useState(false);
   const [quoting, setQuoting] = useState(false);
   const [quoteResult, setQuoteResult] = useState<QuoteResponse | null>(null);
   const [selectedCourier, setSelectedCourier] = useState<CourierQuoteOption | null>(null);
@@ -301,6 +303,7 @@ export const CheckoutPage = () => {
         // Non-blocking — still continue to payment.
       }
     }
+    RecallCheckout.saveForm(address, recallConsent, items);
     setStep('request');
     window.scrollTo(0, 0);
   };
@@ -352,6 +355,7 @@ export const CheckoutPage = () => {
           selectedCourier ? String(selectedCourier.providerId) : 'fallback',
         );
         PaymentService.rememberPendingCheckout(created.orderId, fingerprint, created.publicToken);
+        RecallCheckout.orderRequested(created.orderId, created.publicToken);
         setCreatedRequest(created);
         setPendingOrderId(created.orderId);
         setChargedTotal(created.total);
@@ -432,6 +436,7 @@ export const CheckoutPage = () => {
         failureCategory = 'payment_token_failed';
         if (!tokenResult.publicToken) throw new Error('Missing order access token');
         PaymentService.rememberPendingCheckout(tokenResult.orderId, fingerprint, tokenResult.publicToken);
+        RecallCheckout.linkOrder(tokenResult.orderId, tokenResult.publicToken);
 
         failureCategory = 'payment_widget_mount_failed';
         await new Promise((r) => requestAnimationFrame(() => r(null)));
@@ -568,6 +573,16 @@ export const CheckoutPage = () => {
                       value={address.phone}
                       onChange={(e) => setAddress({ ...address, phone: e.target.value })}
                     />
+                    <label className="mt-2 flex items-start gap-2 text-xs leading-snug text-gray-600 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        name="recallConsent"
+                        className="mt-0.5 h-4 w-4 shrink-0 rounded border-gray-300 text-brand-green focus:ring-brand-green"
+                        checked={recallConsent}
+                        onChange={(e) => setRecallConsent(e.target.checked)}
+                      />
+                      <span>{t('checkout.recallConsent')}</span>
+                    </label>
                   </div>
 
                   <div>

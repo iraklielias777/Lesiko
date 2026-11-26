@@ -23,6 +23,7 @@ import { trackPageView } from './lib/analytics';
 import { reportError } from './lib/error-reporting';
 import { dismissSplash } from './lib/splash';
 import { recallScroll, rememberScroll, restoreScrollWhenReady } from './lib/scroll-memory';
+import { RecallCheckout, startRecallCartSync } from './lib/recall-checkout';
 
 /**
  * Everything below is loaded on demand.
@@ -77,6 +78,7 @@ const BrandIndexPage = lazyPage(() => import('./pages/BrandIndexPage'), m => m.B
 const WishlistPage = lazyPage(() => import('./pages/WishlistPage'), m => m.WishlistPage);
 const CartPage = lazyPage(() => import('./pages/CartPage'), m => m.CartPage);
 const CheckoutPage = lazyPage(() => import('./pages/CheckoutPage'), m => m.CheckoutPage);
+const CheckoutRestorePage = lazyPage(() => import('./pages/CheckoutRestorePage'), m => m.CheckoutRestorePage);
 const OrderConfirmationPage = lazyPage(() => import('./pages/OrderConfirmationPage'), m => m.OrderConfirmationPage);
 const LoginPage = lazyPage(() => import('./pages/LoginPage'), m => m.LoginPage);
 const RegisterPage = lazyPage(() => import('./pages/RegisterPage'), m => m.RegisterPage);
@@ -213,6 +215,11 @@ const App = () => {
   // checkout need them before the first total is rendered.
   useEffect(() => { loadSettings(); }, [loadSettings]);
 
+  useEffect(() => {
+    RecallCheckout.captureToken(window.location.search);
+    startRecallCartSync();
+  }, []);
+
   return (
     <ErrorBoundary>
       <Router>
@@ -271,6 +278,7 @@ const App = () => {
                                 <Route path="/returns" element={<LegalPage pageKey="returns" />} />
                                 <Route path="/cart" element={<CartPage />} />
                                 <Route path="/checkout" element={<CheckoutPage />} />
+                                <Route path="/checkout/restore/:checkoutId" element={<CheckoutRestorePage />} />
                                 <Route path="/order-confirmation" element={<OrderConfirmationPage />} />
                                 <Route path="*" element={<NotFoundPage />} />
                             </Routes>

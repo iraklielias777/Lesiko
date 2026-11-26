@@ -3,7 +3,7 @@ import type { Product, ProductVariant } from '../types';
 /**
  * The one answer to "what does this cost, and is it on sale?" — used by the
  * cards, the product page, the sticky buy bar, the bag, the checkout and the
- * analytics events, and mirrored in supabase/functions/payments/index.ts so the
+ * analytics events, and mirrored in supabase/functions/_shared/pricing.ts so the
  * amount charged is always the amount shown. Keep the two in step.
  *
  * Rules, in order:
