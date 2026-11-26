@@ -8,6 +8,8 @@ import { Button } from '../ui/Button';
 import { Input } from '../ui/Input';
 import { track } from '../../lib/analytics';
 import { WhisperrEvents } from '../../whisperr-events';
+import { useWhisperr } from '@whisperr/react';
+import { identifyShopper } from '../../lib/whisperr-identity';
 
 interface Props {
   onComplete: () => void;
@@ -18,12 +20,14 @@ type SuccessState = 'signed-in' | 'confirm-email' | null;
 export const WelcomeOfferRegisterForm: React.FC<Props> = ({ onComplete }) => {
   const { t } = useTranslation();
   const login = useAuthStore(s => s.login);
+  const whisperr = useWhisperr();
   const [firstName, setFirstName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState<SuccessState>(null);
+  const [marketingOptIn, setMarketingOptIn] = useState(false);
   const started = useRef(false);
 
   const noteStarted = () => {
@@ -46,7 +50,15 @@ export const WelcomeOfferRegisterForm: React.FC<Props> = ({ onComplete }) => {
         lastName: '',
         email: email.trim(),
         password,
+        marketingEmailOptIn: marketingOptIn,
       });
+      if (result.isNewAccount) {
+        identifyShopper(whisperr, result.user.id, {
+          email: result.user.email || email.trim(),
+          firstName: firstName.trim(),
+          emailOptedIn: marketingOptIn,
+        });
+      }
       if (result.hasSession) {
         login(result.user);
         WhisperrEvents.accountCreated({
@@ -136,6 +148,16 @@ export const WelcomeOfferRegisterForm: React.FC<Props> = ({ onComplete }) => {
         required
         className="h-11 rounded-xl"
       />
+      <label className="flex items-start gap-2.5 text-xs leading-5 text-[#5B6252]">
+        <input
+          type="checkbox"
+          name="marketingEmailOptIn"
+          className="mt-0.5 h-4 w-4 shrink-0 rounded border-gray-300 text-brand-green focus:ring-brand-green"
+          checked={marketingOptIn}
+          onChange={event => setMarketingOptIn(event.target.checked)}
+        />
+        <span>{t('auth.marketingEmailOptIn')}</span>
+      </label>
       <p className="text-[11px] leading-4 text-[#6C7364]">
         <Trans
           i18nKey="welcomeOffer.legal"
