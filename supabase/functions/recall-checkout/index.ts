@@ -9,6 +9,8 @@
 //             order's public token, so the payments callback can send
 //             order.placed. With `requested: true` (a chat request) it sends
 //             order.placed straight away.
+// /drain    — staff only (service role): delivers the queued events now and
+//             returns Recall's answers, to check the connection after a change.
 //
 // The webhook secret never leaves the edge runtime. Deploy with verify_jwt off.
 
@@ -387,6 +389,21 @@ Deno.serve(async (req) => {
   if (!allow(ip)) return json({ error: 'Too many requests' }, 429);
 
   const route = new URL(req.url).pathname.replace(/^.*\/recall-checkout/, '') || '/';
+  if (route.startsWith('/drain')) {
+    const token = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '').trim();
+    if (!token || token !== SERVICE_ROLE_KEY) return json({ error: 'Forbidden' }, 403);
+    const { data: queued, error } = await admin
+      .from('recall_events')
+      .select('event_id')
+      .eq('status', 'pending')
+      .lte('next_attempt_at', new Date().toISOString())
+      .order('next_attempt_at', { ascending: true })
+      .limit(10);
+    if (error) return json({ error: 'Could not read the queue' }, 500);
+    const results = [];
+    for (const row of queued || []) results.push(await recall.deliver(row.event_id));
+    return json({ results });
+  }
   const body = await req.json().catch(() => null);
   if (!body || typeof body !== 'object') return json({ error: 'Invalid body' }, 400);
 
