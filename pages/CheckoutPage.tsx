@@ -182,6 +182,13 @@ export const CheckoutPage = () => {
     }
   }, [items, navigate, step, refreshing]);
 
+  // A ticked call box and a callable phone reach Recall before the shopper
+  // finishes delivery, so leaving the page is still an abandoned checkout.
+  useEffect(() => {
+    if (step !== 'shipping') return;
+    RecallCheckout.scheduleForm(address, recallConsent, items);
+  }, [step, address, recallConsent, items]);
+
   const clearQuotes = () => {
     setQuoteResult(null);
     setSelectedCourier(null);

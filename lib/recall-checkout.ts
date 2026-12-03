@@ -66,22 +66,103 @@ const remember = (response: EventResponse | null) => {
   else if (response.checkoutId) write(localStorage, CHECKOUT_KEY, response.checkoutId);
 };
 
+/** Same rule as the server: only a Georgian mobile can be called. */
+const georgianMobile = (raw: string): string | null => {
+  let digits = raw.replace(/[^\d+]/g, '');
+  if (digits.startsWith('+')) digits = digits.slice(1);
+  else if (digits.startsWith('00')) digits = digits.slice(2);
+  digits = digits.replace(/\D/g, '');
+  if (digits.startsWith('995')) digits = digits.slice(3);
+  if (digits.startsWith('0')) digits = digits.slice(1);
+  return /^5\d{8}$/.test(digits) ? `+995${digits}` : null;
+};
+
+type PendingForm = { address: Address; consent: boolean; items: CartItem[] };
+
+let pendingForm: PendingForm | null = null;
+let formTimer: number | undefined;
+let lastFormKey = '';
+
+const formKey = (address: Address, consent: boolean, items: CartItem[]) =>
+  JSON.stringify({
+    phone: georgianMobile(address.phone) ?? '',
+    name: address.firstName.trim(),
+    email: address.email.trim().toLowerCase(),
+    consent,
+    cart: cartKey(items),
+  });
+
+const postForm = (form: PendingForm) => {
+  const key = formKey(form.address, form.consent, form.items);
+  if (key === lastFormKey) return;
+  lastFormKey = key;
+  void post<EventResponse>('/event', {
+    checkoutId: read(localStorage, CHECKOUT_KEY),
+    phone: form.address.phone,
+    firstName: form.address.firstName,
+    email: form.address.email,
+    consent: form.consent,
+    language: i18n.language,
+    items: linesOf(form.items),
+    recallToken: read(sessionStorage, TOKEN_KEY),
+  }).then(response => {
+    if (!response) lastFormKey = '';
+    remember(response);
+  });
+};
+
+const flushForm = () => {
+  window.clearTimeout(formTimer);
+  formTimer = undefined;
+  const form = pendingForm;
+  pendingForm = null;
+  if (!form) return;
+  postForm(form);
+};
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('pagehide', () => {
+    if (pendingForm) flushForm();
+  });
+}
+
 export const RecallCheckout = {
   checkoutId: () => read(localStorage, CHECKOUT_KEY),
 
+  /**
+   * A phone and the call box, before the shopper finishes shipping. A new
+   * checkout is sent only when the box is ticked and the phone can be called.
+   * Once one is open, unticking the box or editing the contact updates it, so a
+   * withdrawn yes is not left as consent. The save waits briefly, and runs at
+   * once if the page closes first.
+   */
+  scheduleForm(address: Address, consent: boolean, items: CartItem[]) {
+    const phone = georgianMobile(address.phone);
+    const open = !!read(localStorage, CHECKOUT_KEY);
+    if (items.length === 0 || !phone || (!open && !consent)) {
+      pendingForm = null;
+      window.clearTimeout(formTimer);
+      formTimer = undefined;
+      return;
+    }
+    if (formKey(address, consent, items) === lastFormKey) {
+      pendingForm = null;
+      window.clearTimeout(formTimer);
+      formTimer = undefined;
+      return;
+    }
+    pendingForm = { address, consent, items };
+    window.clearTimeout(formTimer);
+    formTimer = window.setTimeout(flushForm, CART_SYNC_DELAY_MS);
+  },
+
   /** The checkout form saved a phone: checkout.started, or checkout.updated if it changed. */
   saveForm(address: Address, consent: boolean, items: CartItem[]) {
+    pendingForm = null;
+    window.clearTimeout(formTimer);
+    formTimer = undefined;
     if (items.length === 0) return;
-    void post<EventResponse>('/event', {
-      checkoutId: RecallCheckout.checkoutId(),
-      phone: address.phone,
-      firstName: address.firstName,
-      email: address.email,
-      consent,
-      language: i18n.language,
-      items: linesOf(items),
-      recallToken: read(sessionStorage, TOKEN_KEY),
-    }).then(remember);
+    postForm({ address, consent, items });
   },
 
   /** The pending order this checkout became, so payment can end the cart at Recall. */
