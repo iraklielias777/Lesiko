@@ -1,5 +1,7 @@
+import i18n from '../i18n';
 import { ProductService } from '../services/product-service';
 import { useCartStore } from '../store/cart-store';
+import { resolvePrice } from './pricing';
 import type { Product, ProductVariant } from '../types';
 
 type CartRequest = {
@@ -74,23 +76,52 @@ const findProduct = async (item: CartRequest): Promise<Product | undefined> => {
   return slug ? ProductService.getProductBySlug(slug) : undefined;
 };
 
-const chooseVariant = (product: Product, item: CartRequest): ProductVariant | null | 'needs_options' => {
-  const variants = product.variants ?? [];
-  if (variants.length === 0) return null;
-  const byId = item.variantId ? variants.find(v => v.id === item.variantId) : undefined;
-  if (byId) return byId;
-  const bySku = item.sku ? variants.find(v => v.sku === item.sku) : undefined;
-  if (bySku) return bySku;
-  if (variants.length === 1) return variants[0];
-  return 'needs_options';
+const absoluteImage = (url?: string | null) => {
+  if (!url) return null;
+  if (/^https:\/\//i.test(url)) return url;
+  if (url.startsWith('//')) return `https:${url}`;
+  if (url.startsWith('/')) return `${SITE}${url}`;
+  return null;
+};
+
+/** The shade, colour or volume list the chat shows before adding. */
+const optionsFromChat = async (item: CartRequest) => {
+  try {
+    const product = await findProduct(item);
+    const variants = product?.variants ?? [];
+    if (!product || variants.length <= 1) return null;
+    return {
+      options: [{
+        name: i18n.t('common.selectOption'),
+        values: variants.map(variant => ({ value: variant.name })),
+      }],
+      variants: variants.map(variant => ({
+        id: variant.id,
+        values: [variant.name],
+        available: stockOf(product, variant) > 0,
+        price: resolvePrice(product, variant).price,
+        image: absoluteImage(variant.imageUrl),
+      })),
+    };
+  } catch {
+    return null;
+  }
 };
 
 const addFromChat = async (item: CartRequest): Promise<CartResult> => {
   try {
     const product = await findProduct(item);
     if (!product) return { ok: false, reason: 'not_found' };
-    const variant = chooseVariant(product, item);
-    if (variant === 'needs_options') return { ok: false, reason: 'needs_options' };
+    const variants = product.variants ?? [];
+    let variant: ProductVariant | null = null;
+    if (item.variantId) {
+      variant = variants.find(entry => entry.id === item.variantId) ?? null;
+      if (!variant) return { ok: false, reason: 'not_found' };
+    } else if (variants.length > 1) {
+      return { ok: false, reason: 'needs_options' };
+    } else {
+      variant = variants.length === 1 ? variants[0] : null;
+    }
     const quantity = Math.max(1, Math.round(Number(item.quantity) || 1));
     if (stockOf(product, variant) <= 0) return { ok: false, reason: 'out_of_stock' };
     if (item.conversationId) {
@@ -105,6 +136,7 @@ const addFromChat = async (item: CartRequest): Promise<CartResult> => {
 
 export const recallCartHandler = {
   add: addFromChat,
+  options: optionsFromChat,
   open: () => { useCartStore.setState({ isOpen: true }); },
   checkout: () => { window.location.assign('/checkout'); },
 };
