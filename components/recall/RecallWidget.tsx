@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAuthStore } from '../../store/auth-store';
 import { ensureRecall, identifyRecall } from '../../lib/recall';
+import { registerRecallCart } from '../../lib/recall-cart';
 import { track } from '../../lib/analytics';
 import {
   setAssistantSurfaceOpen,
@@ -21,6 +22,7 @@ export const RecallWidget = () => {
   const isAuthenticated = useAuthStore(s => s.isAuthenticated);
 
   useEffect(() => {
+    registerRecallCart();
     ensureRecall(i18n.language);
   }, [i18n.language]);
 

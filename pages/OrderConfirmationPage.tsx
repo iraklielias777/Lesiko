@@ -15,6 +15,7 @@ import { itemsOfOrder, track } from '../lib/analytics';
 import { TrackingLink } from '../components/order/TrackingLink';
 import { WhisperrEvents } from '../whisperr-events';
 import { recallPurchase } from '../lib/recall';
+import { resolvePrice } from '../lib/pricing';
 
 // Once per order, even if the page is reloaded while it is still polling.
 const reportPurchase = (order: Order) => {
@@ -37,6 +38,11 @@ const reportPurchase = (order: Order) => {
     orderId: order.orderNumber || order.id,
     total: order.total,
     currency: useSettingsStore.getState().settings.currency || 'GEL',
+    items: (order.items || []).map(line => ({
+      productId: line.product?.id || '',
+      quantity: line.quantity,
+      price: resolvePrice(line.product, line.selectedVariant).price,
+    })),
   });
 };
 

@@ -17,11 +17,12 @@ export type RecallOrderContext = {
 };
 
 type RecallApi = {
+  q?: unknown[][];
   open?: () => void;
   close?: () => void;
   setContext?: (context: RecallOrderContext) => void;
   identify?: (token: string) => void;
-  purchase?: (order: { orderId: string; total: number; currency: string }) => void;
+  purchase?: (order: { orderId: string; total: number; currency: string; items?: { productId: string; quantity: number; price: number }[] }) => void;
   on?: (event: string, fn: () => void) => void;
 };
 
@@ -92,21 +93,22 @@ export const identifyRecall = async () => {
 
 const reported = new Set<string>();
 
-export const recallPurchase = (order: { orderId: string; total: number; currency: string }) => {
+export const recallPurchase = (order: {
+  orderId: string;
+  total: number;
+  currency: string;
+  items?: { productId: string; quantity: number; price: number }[];
+}) => {
   if (!order.orderId || reported.has(order.orderId)) return;
-  const send = () => {
-    if (!window.Recall?.purchase) return false;
-    reported.add(order.orderId);
-    window.Recall.purchase({
-      orderId: order.orderId,
-      total: order.total,
-      currency: order.currency || 'GEL',
-    });
-    return true;
+  reported.add(order.orderId);
+  const payload = {
+    orderId: order.orderId,
+    total: order.total,
+    currency: order.currency || 'GEL',
+    items: order.items ?? [],
   };
-  if (send()) return;
-  const timer = window.setInterval(() => {
-    if (send()) window.clearInterval(timer);
-  }, 500);
-  window.setTimeout(() => window.clearInterval(timer), 8000);
+  const recall = (window.Recall = window.Recall || { q: [] });
+  recall.q = recall.q || [];
+  recall.q.push(['purchase', payload]);
+  window.Recall.purchase?.(payload);
 };

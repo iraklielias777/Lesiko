@@ -407,6 +407,18 @@ export const ProductService = {
     return (data || []).map(mapProduct);
   },
 
+  /** A variant sku, for the chat's add-to-cart when it has no product id. */
+  getProductByVariantSku: async (sku: string): Promise<Product | undefined> => {
+    if (!supabase || !sku.trim()) return undefined;
+    const { data, error } = await supabase
+      .from('products')
+      .select(PRICING_COLUMNS)
+      .contains('variants', [{ sku: sku.trim() }])
+      .limit(1);
+    if (error || !data?.length) return undefined;
+    return mapProduct(data[0]);
+  },
+
   getProductBySlug: async (slug: string): Promise<Product | undefined> => {
     if (!supabase) return undefined;
     const { data, error } = await supabase
