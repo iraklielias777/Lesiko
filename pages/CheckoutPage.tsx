@@ -1,7 +1,7 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { CreditCard, Loader2, MessageCircle } from 'lucide-react';
+import { CreditCard, Loader2 } from 'lucide-react';
 import { Trans, useTranslation } from 'react-i18next';
 import { useCartStore } from '../store/cart-store';
 import { useAuthStore } from '../store/auth-store';
@@ -18,18 +18,12 @@ import { useFormatPrice } from '../lib/format';
 import { splitWordmark } from '../lib/wordmark';
 import { itemsOfCart, track } from '../lib/analytics';
 import { WhisperrEvents } from '../whisperr-events';
-import { openRecall } from '../lib/recall';
 import { RecallCheckout } from '../lib/recall-checkout';
 import { useWhisperr } from '@whisperr/react';
 import { identifyGuest, identifyShopper } from '../lib/whisperr-identity';
-import { resolvePrice } from '../lib/pricing';
 import { WelcomeOfferService } from '../services/welcome-offer-service';
 
-type CheckoutStep = 'shipping' | 'request' | 'payment';
-
-const sandboxHost = () =>
-  typeof window !== 'undefined' &&
-  (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
+type CheckoutStep = 'shipping' | 'payment';
 
 export const CheckoutPage = () => {
   const fmt = useFormatPrice();
@@ -55,9 +49,6 @@ export const CheckoutPage = () => {
     total: number;
   } | null>(null);
   const [welcomeEligible, setWelcomeEligible] = useState(false);
-  const [createdRequest, setCreatedRequest] = useState<
-    Awaited<ReturnType<typeof PaymentService.createPendingOrder>> | null
-  >(null);
   const [savedAddresses, setSavedAddresses] = useState<SavedAddress[]>([]);
   const [selectedAddressId, setSelectedAddressId] = useState<string>('new');
   const [saveAddress, setSaveAddress] = useState(false);
@@ -70,14 +61,8 @@ export const CheckoutPage = () => {
   const flittRootRef = useRef<HTMLDivElement>(null);
   const mountedTokenRef = useRef<string | null>(null);
   const prefilledRef = useRef(false);
-  const [sandboxAvailable, setSandboxAvailable] = useState(false);
-
   useEffect(() => {
-    setSandboxAvailable(sandboxHost());
-  }, []);
-
-  useEffect(() => {
-    if (step !== 'request' && step !== 'payment') return;
+    if (step !== 'payment') return;
     track('begin_checkout', {
       currency: settings.currency || 'GEL',
       value: getSubtotal(),
@@ -316,6 +301,7 @@ export const CheckoutPage = () => {
       }
     }
     RecallCheckout.saveForm(address, recallConsent, items);
+    mountedTokenRef.current = null;
     if (isAuthenticated && user) {
       if (user.role !== 'admin') {
         identifyShopper(whisperr, user.id, { ...address, email: user.email, emailOptedIn: marketingOptIn });
@@ -324,7 +310,7 @@ export const CheckoutPage = () => {
     } else {
       void identifyGuest(whisperr, { ...address, emailOptedIn: marketingOptIn });
     }
-    setStep('request');
+    setStep('payment');
     window.scrollTo(0, 0);
   };
 
@@ -361,68 +347,8 @@ export const CheckoutPage = () => {
     };
   };
 
-  const sendRequest = async () => {
-    if (isLoading) return;
-    setIsLoading(true);
-    setError(null);
-    let created = createdRequest;
-    try {
-      if (!created) {
-        created = await PaymentService.createPendingOrder(makeOrder());
-        const fingerprint = cartCheckoutFingerprint(
-          items,
-          address,
-          selectedCourier ? String(selectedCourier.providerId) : 'fallback',
-        );
-        PaymentService.rememberPendingCheckout(created.orderId, fingerprint, created.publicToken);
-        RecallCheckout.orderRequested(created.orderId, created.publicToken);
-        WhisperrEvents.checkoutContactSubmitted({
-          checkoutId: startCheckout(),
-          orderId: created.orderId,
-          isSignedIn: isAuthenticated,
-          cartLineCount: items.length,
-        });
-        setCreatedRequest(created);
-        setPendingOrderId(created.orderId);
-        setChargedTotal(created.total);
-        setServerPricing({
-          subtotal: created.subtotal,
-          discountAmount: created.discountAmount,
-          shipping: created.shipping,
-          tax: created.tax,
-          total: created.total,
-        });
-      }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : t('checkout.requestFailed'));
-      setIsLoading(false);
-      return;
-    }
-
-    const currency = settings.currency || 'GEL';
-    openRecall(i18n.language, {
-      orderId: created.orderId,
-      orderNumber: created.orderNumber,
-      name: `${address.firstName} ${address.lastName}`.trim(),
-      phone: address.phone,
-      email: address.email,
-      address: [address.address1, address.address2, address.city, address.state, address.zip, address.country].filter(Boolean).join(', '),
-      currency,
-      total: created.total,
-      discountAmount: created.discountAmount,
-      items: items.map(line => ({
-        name: line.selectedVariant ? `${line.product.name} (${line.selectedVariant.name})` : line.product.name,
-        quantity: line.quantity,
-        price: resolvePrice(line.product, line.selectedVariant).price,
-      })),
-    });
-    setIsLoading(false);
-  };
-
-  // Localhost only. The live site never mounts Flitt; this is how the sandbox
-  // card form can still be tried from the dev server.
   useEffect(() => {
-    if (step !== 'payment' || !sandboxAvailable || items.length === 0 || refreshing) return;
+    if (step !== 'payment' || items.length === 0 || refreshing) return;
     if (mountedTokenRef.current) return;
 
     let cancelled = false;
@@ -505,7 +431,7 @@ export const CheckoutPage = () => {
     boot();
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [step, refreshing, sandboxAvailable]);
+  }, [step, refreshing]);
 
   return (
     <div className="min-h-screen bg-gray-50 pb-20">
@@ -518,7 +444,7 @@ export const CheckoutPage = () => {
             <span className="text-gray-400 text-lg font-sans font-normal ml-2">{t('common.checkout')}</span>
           </div>
           <div className="flex items-center text-sm font-medium text-gray-500">
-            {t('checkout.requestByChat')}
+            {t('checkout.payment')}
           </div>
         </div>
       </div>
@@ -534,7 +460,7 @@ export const CheckoutPage = () => {
               <div className="w-12 h-px bg-gray-300 mx-4"></div>
               <div className={`flex items-center ${step !== 'shipping' ? 'text-brand-green' : 'text-gray-400'}`}>
                 <div className={`w-8 h-8 rounded-full flex items-center justify-center border-2 ${step !== 'shipping' ? 'border-brand-green font-bold' : 'border-gray-300'}`}>2</div>
-                <span className="ml-2 font-medium">{step === 'payment' ? t('checkout.payment') : t('checkout.request')}</span>
+                <span className="ml-2 font-medium">{t('checkout.payment')}</span>
               </div>
             </div>
 
@@ -752,72 +678,21 @@ export const CheckoutPage = () => {
                         ? t('checkout.checkingDelivery')
                         : !quoteResult
                           ? t('checkout.checkDelivery')
-                          : t('checkout.continueToRequest')}
+                          : t('checkout.continueToPayment')}
                     </Button>
                   </div>
                 </div>
               </form>
             )}
 
-            {step === 'request' && (
-              <div className="bg-white rounded-lg shadow-sm p-6 animate-fade-in">
-                <h2 className="text-xl font-heading font-bold mb-3 flex items-center gap-2">
-                  <MessageCircle className="w-5 h-5 text-brand-green" />
-                  {t('checkout.requestTitle')}
-                </h2>
-                <ul className="space-y-2 text-sm text-gray-600 mb-8">
-                  <li>{t('checkout.requestPaymentSoon')}</li>
-                  <li>{t('checkout.requestDeliverySoon')}</li>
-                  <li>{t('checkout.requestConfirm')}</li>
-                </ul>
-                {error && (
-                  <div role="alert" className="mb-6 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">
-                    {error}
-                  </div>
-                )}
-                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setCreatedRequest(null);
-                      setServerPricing(null);
-                      setChargedTotal(null);
-                      setStep('shipping');
-                    }}
-                    className="text-gray-500 hover:text-gray-900 font-medium text-left"
-                  >
-                    {t('checkout.backToShipping')}
-                  </button>
-                  <Button type="button" size="lg" onClick={sendRequest} isLoading={isLoading}>
-                    {t('checkout.openChat')}
-                  </Button>
-                </div>
-                {sandboxAvailable && (
-                  <button
-                    type="button"
-                    className="mt-6 text-xs text-gray-400 hover:text-gray-700 underline"
-                    onClick={() => {
-                      mountedTokenRef.current = null;
-                      setStep('payment');
-                    }}
-                  >
-                    Test sandbox payment
-                  </button>
-                )}
-              </div>
-            )}
-
-            {step === 'payment' && sandboxAvailable && (
+            {step === 'payment' && (
               <div className="bg-white rounded-lg shadow-sm p-6 animate-fade-in">
                 <h2 className="text-xl font-heading font-bold mb-2 flex items-center gap-2">
                   <CreditCard className="w-5 h-5 text-brand-green" />
                   {t('checkout.paymentMethod')}
                 </h2>
-                <p className="text-sm text-gray-500 mb-2">
+                <p className="text-sm text-gray-500 mb-6">
                   {t('checkout.pay')} {fmt(displayTotal)} · {settings.currency || 'GEL'}
-                </p>
-                <p className="text-xs text-amber-700 bg-amber-50 border border-amber-100 rounded-lg px-3 py-2 mb-4">
-                  Sandbox only. This card form is not shown on the live site.
                 </p>
                 <p className="text-xs text-gray-400 mb-6">
                   <Trans
@@ -842,7 +717,7 @@ export const CheckoutPage = () => {
                     onClick={() => {
                       mountedTokenRef.current = null;
                       setChargedTotal(null);
-                      setStep('request');
+                      setStep('shipping');
                     }}
                     className="text-gray-500 hover:text-gray-900 font-medium"
                   >
