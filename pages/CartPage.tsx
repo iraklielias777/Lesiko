@@ -2,14 +2,13 @@ import React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Minus, Plus, ShoppingBag, ArrowRight, Trash2, Truck, Check } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { useCartStore, cartWhisperrFields, reportCheckoutStarted } from '../store/cart-store';
+import { useCartStore, reportCheckoutStarted } from '../store/cart-store';
 import { useSettingsStore, calculateTotals } from '../store/settings-store';
 import { Button } from '../components/ui/Button';
 import { SEO } from '../components/seo/SEO';
 import { useFormatPrice } from '../lib/format';
 import { ProductThumb } from '../components/product/ProductThumb';
 import { resolvePrice } from '../lib/pricing';
-import { WhisperrEvents } from '../whisperr-events';
 import { useAuthStore } from '../store/auth-store';
 
 export const CartPage = () => {
@@ -105,16 +104,7 @@ export const CartPage = () => {
                       <div className="text-right">
                         <p className="font-bold text-gray-900 mb-1">{fmt(displayPrice * item.quantity)}</p>
                         <button
-                          onClick={() => {
-                            removeItem(item.id);
-                            WhisperrEvents.cartItemRemoved({
-                              cartLineId: item.id,
-                              productId: item.product?.id ?? null,
-                              variantId: item.selectedVariant?.id ?? null,
-                              quantity: item.quantity,
-                              ...cartWhisperrFields(),
-                            });
-                          }}
+                          onClick={() => removeItem(item.id)}
                           className="text-xs text-gray-400 hover:text-red-500 transition-colors inline-flex items-center gap-1"
                         >
                           <Trash2 className="w-3 h-3" /> {t('common.remove')}

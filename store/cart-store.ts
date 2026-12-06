@@ -190,9 +190,18 @@ export const useCartStore = create<CartState>()(
       },
 
       removeItem: (itemId) => {
+        const target = get().items.find((item) => item.id === itemId);
         set((state) => ({
           items: state.items.filter((item) => item.id !== itemId),
         }));
+        if (!target) return;
+        WhisperrEvents.cartItemRemoved({
+          cartLineId: target.id,
+          productId: target.product?.id ?? null,
+          variantId: target.selectedVariant?.id ?? null,
+          quantity: target.quantity,
+          ...cartWhisperrFields(),
+        });
       },
 
       updateQuantity: (itemId, quantity) => {
