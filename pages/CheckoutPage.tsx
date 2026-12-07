@@ -11,7 +11,7 @@ import { OrderSummary } from '../components/checkout/OrderSummary';
 import { cartCheckoutFingerprint, PaymentService } from '../services/payment-service';
 import { AddressService } from '../services/address-service';
 import { AuthService } from '../services/auth-service';
-import { CourierQuoteOption, DeliveryService, QuoteResponse } from '../services/delivery-service';
+import { CourierQuoteOption, DeliveryService, geocodeDropoff, QuoteResponse } from '../services/delivery-service';
 import { Address, Order, SavedAddress, ShippingQuote } from '../types';
 import { SEO } from '../components/seo/SEO';
 import { useFormatPrice } from '../lib/format';
@@ -226,12 +226,21 @@ export const CheckoutPage = () => {
     setQuoteNotice(null);
     setSelectedCourier(null);
     try {
+      let lat = address.lat;
+      let lng = address.lng;
+      if (lat == null || lng == null) {
+        const pin = await geocodeDropoff(`${address.address1}, ${address.city || 'Tbilisi'}, Georgia`);
+        if (pin) {
+          lat = pin.lat;
+          lng = pin.lng;
+        }
+      }
       const result = await DeliveryService.quote({
         address1: address.address1,
         address2: address.address2,
         city: address.city,
-        lat: address.lat,
-        lng: address.lng,
+        lat,
+        lng,
       });
       setQuoteResult(result);
       if (result.lat != null && result.lng != null) {

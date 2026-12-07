@@ -316,29 +316,118 @@ export interface GeoPoint {
   lng: number;
 }
 
-export const geocode = async (query: string): Promise<GeoPoint | null> => {
-  const q = query.trim();
-  if (!q) return null;
-  const googleKey = (Deno.env.get('GOOGLE_GEOCODING_KEY') || '').trim();
-  if (googleKey) {
-    const url = `https://maps.googleapis.com/maps/api/geocode/json?address=${encodeURIComponent(q)}&region=ge&key=${encodeURIComponent(googleKey)}`;
-    const res = await fetch(url);
-    const json = await res.json().catch(() => ({}));
-    const loc = json?.results?.[0]?.geometry?.location;
-    const lat = asNum(loc?.lat);
-    const lng = asNum(loc?.lng);
-    if (lat != null && lng != null) return { lat, lng };
+const GEO_HEADERS = {
+  Accept: 'application/json',
+  'User-Agent': 'LesikoCosmetics/1.0 (support@lesiko.ge)',
+};
+
+const inGeorgia = (lat: number, lng: number) =>
+  lat >= 41.05 && lat <= 43.6 && lng >= 39.95 && lng <= 46.75;
+
+/** A few spellings of one typed street. House numbers typed first are moved to the end. */
+export const geocodeQueries = (query: string): string[] => {
+  const q = query.replace(/\s+/g, ' ').trim();
+  if (!q) return [];
+  const variants = [q];
+  const lead = q.match(/^(\d+[a-zA-Z]?)\s+([^,]+)(.*)$/);
+  if (lead) variants.push(`${lead[2].trim()} ${lead[1]}${lead[3]}`);
+  const expanded = q
+    .replace(/\bst\.?\b/gi, 'street')
+    .replace(/\bave\.?\b/gi, 'avenue')
+    .replace(/\bstr\.?\b/gi, 'street');
+  if (expanded.toLowerCase() !== q.toLowerCase()) variants.push(expanded);
+  // Shoppers type the avenue without the first name. The short form matches a different street.
+  if (/rustaveli/i.test(q) && !/shota/i.test(q)) variants.push(q.replace(/rustaveli/i, 'Shota Rustaveli'));
+  if (/chavchavadze/i.test(q) && !/ilia/i.test(q)) variants.push(q.replace(/chavchavadze/i, 'Ilia Chavchavadze'));
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const item of variants) {
+    const key = item.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(item);
+  }
+  return out.slice(0, 4);
+};
+
+/** Photon hit with a street or house number inside Georgia. A city-only hit is not a dropoff. */
+export const pointFromPhoton = (feature: unknown): GeoPoint | null => {
+  const row = asRecord(feature);
+  if (!row) return null;
+  const props = asRecord(row.properties);
+  const geom = asRecord(row.geometry);
+  const coords = Array.isArray(geom?.coordinates) ? geom.coordinates : [];
+  const lng = asNum(coords[0]);
+  const lat = asNum(coords[1]);
+  if (lat == null || lng == null || !inGeorgia(lat, lng)) return null;
+  const country = String(pick(props, 'countrycode', 'countryCode') || '').toUpperCase();
+  if (country && country !== 'GE') return null;
+  const street = String(pick(props, 'street') || '').trim();
+  const house = String(pick(props, 'housenumber', 'houseNumber') || '').trim();
+  if (!street && !house) return null;
+  return { lat, lng };
+};
+
+const readJson = async (url: string): Promise<{ ok: boolean; status: number; json: unknown }> => {
+  const res = await fetch(url, { headers: GEO_HEADERS });
+  const json = await res.json().catch(() => null);
+  return { ok: res.ok, status: res.status, json };
+};
+
+const googlePoint = async (query: string, key: string): Promise<GeoPoint | null> => {
+  const url = `https://maps.googleapis.com/maps/api/geocode/json?address=${encodeURIComponent(query)}&region=ge&components=${encodeURIComponent('country:GE')}&key=${encodeURIComponent(key)}`;
+  const { ok, json } = await readJson(url);
+  if (!ok) return null;
+  const results = Array.isArray(asRecord(json)?.results) ? asRecord(json)!.results as unknown[] : [];
+  const loc = asRecord(asRecord(asRecord(results[0])?.geometry)?.location);
+  const lat = asNum(loc?.lat);
+  const lng = asNum(loc?.lng);
+  if (lat == null || lng == null || !inGeorgia(lat, lng)) return null;
+  return { lat, lng };
+};
+
+const arcgisSearch = async (query: string): Promise<GeoPoint | null> => {
+  const url = `https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/findAddressCandidates?f=json&maxLocations=3&countryCode=GE&outFields=${encodeURIComponent('Addr_type,AddNum')}&singleLine=${encodeURIComponent(query)}`;
+  const { ok, status, json } = await readJson(url);
+  if (!ok) {
+    console.error('arcgis miss', status);
     return null;
   }
+  const candidates = Array.isArray(asRecord(json)?.candidates) ? asRecord(json)!.candidates as unknown[] : [];
+  let best: { score: number; point: GeoPoint } | null = null;
+  for (const raw of candidates) {
+    const row = asRecord(raw);
+    if (!row) continue;
+    const score = asNum(row.score) ?? 0;
+    if (score < 85) continue;
+    const attrs = asRecord(row.attributes);
+    const kind = String(pick(attrs, 'Addr_type', 'addr_type') || '');
+    if (kind && kind !== 'PointAddress' && kind !== 'StreetAddress') continue;
+    const loc = asRecord(row.location);
+    const lat = asNum(loc?.y);
+    const lng = asNum(loc?.x);
+    if (lat == null || lng == null || !inGeorgia(lat, lng)) continue;
+    if (!best || score > best.score) best = { score, point: { lat, lng } };
+  }
+  return best?.point ?? null;
+};
 
-  const url = `https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=ge&q=${encodeURIComponent(q)}`;
-  const res = await fetch(url, {
-    headers: { 'User-Agent': 'LesikoCosmetics/1.0 (support@lesiko.ge)' },
-  });
-  const json = await res.json().catch(() => []);
-  const first = Array.isArray(json) ? json[0] : null;
-  const lat = asNum(first?.lat);
-  const lng = asNum(first?.lon);
-  if (lat != null && lng != null) return { lat, lng };
+export const geocode = async (query: string): Promise<GeoPoint | null> => {
+  const queries = geocodeQueries(query);
+  if (queries.length === 0) return null;
+
+  // Photon and Nominatim answer a browser and refuse this function's host.
+  // Google is used when GOOGLE_GEOCODING_KEY is set. Otherwise ArcGIS resolves the street.
+  const googleKey = (Deno.env.get('GOOGLE_GEOCODING_KEY') || '').trim();
+  if (googleKey) {
+    const google = await googlePoint(queries[0], googleKey);
+    if (google) return google;
+  }
+
+  for (const variant of queries) {
+    const hit = await arcgisSearch(variant);
+    if (hit) return hit;
+  }
+  console.error('geocode missed', queries[0]);
   return null;
 };

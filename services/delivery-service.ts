@@ -57,6 +57,40 @@ async function invokeDelivery<T>(
   return json as T;
 }
 
+const inGeorgia = (lat: number, lng: number) =>
+  lat >= 41.05 && lat <= 43.6 && lng >= 39.95 && lng <= 46.75;
+
+/** Browser lookup. Photon allows the shop site and refuses the server. */
+export async function geocodeDropoff(query: string): Promise<{ lat: number; lng: number } | null> {
+  const q = query.trim();
+  if (!q) return null;
+  try {
+    const url = `https://photon.komoot.io/api/?limit=5&lang=en&lat=41.715&lon=44.827&q=${encodeURIComponent(q)}`;
+    const res = await fetch(url);
+    if (!res.ok) return null;
+    const json = await res.json().catch(() => null);
+    const features = Array.isArray(json?.features) ? json.features : [];
+    let streetOnly: { lat: number; lng: number } | null = null;
+    for (const feature of features) {
+      const coords = feature?.geometry?.coordinates;
+      const lng = Number(coords?.[0]);
+      const lat = Number(coords?.[1]);
+      if (!Number.isFinite(lat) || !Number.isFinite(lng) || !inGeorgia(lat, lng)) continue;
+      const country = String(feature?.properties?.countrycode || '').toUpperCase();
+      if (country && country !== 'GE') continue;
+      const street = String(feature?.properties?.street || '').trim();
+      const house = String(feature?.properties?.housenumber || '').trim();
+      if (!street && !house) continue;
+      const point = { lat, lng };
+      if (house) return point;
+      if (!streetOnly) streetOnly = point;
+    }
+    return streetOnly;
+  } catch {
+    return null;
+  }
+}
+
 export const DeliveryService = {
   quote: (input: {
     address1: string;

@@ -400,7 +400,17 @@ const dispatchOrder = async (orderId: string): Promise<{ ok: boolean; error?: st
   const address1 = String(addr.address1 || '').trim();
   const city = String(addr.city || settings.pickup.city).trim();
   const name = String(order.customer_name || `${addr.firstName || ''} ${addr.lastName || ''}`).trim();
-  const phone = String(addr.phone || settings.pickup.phone).trim();
+  const phone = String(addr.phone || '').trim();
+  if (!settings.pickup.phone) {
+    const message = 'Add a pickup phone in Admin → Settings before a courier can be booked';
+    await alert('delivery_dispatch_failed', 'critical',
+      `Could not book a courier for paid order ${order.order_number}: ${message}`,
+      { orderId, orderNumber: order.order_number, error: message });
+    return { ok: false, error: message };
+  }
+  if (!phone) {
+    return { ok: false, error: 'The order has no phone number for the courier' };
+  }
 
   try {
     const created = await createDraftOrder({
