@@ -309,7 +309,7 @@ export const HomePage = () => {
       {/* Shop by Category */}
       <section className="py-16 md:py-24 bg-white relative">
         <div className="container mx-auto px-4">
-          <div className="flex justify-between items-end mb-10 md:mb-16">
+          <div className="flex justify-between items-end mb-8 md:mb-12">
             <div>
               <h2 className="font-heading text-3xl md:text-4xl font-bold text-gray-900 mb-2 tracking-tight">{t('home.shopByCategory')}</h2>
               <p className="text-gray-500 font-light text-lg hidden md:block">{t('home.categorySubtitle')}</p>
@@ -319,7 +319,7 @@ export const HomePage = () => {
             </Link>
           </div>
           {/* items-start: on mobile, an open accordion must not stretch sibling cards to the same height (empty white gap). */}
-          <div className="flex items-start overflow-x-auto snap-x snap-mandatory gap-4 pb-8 -mx-4 px-4 md:grid md:grid-cols-3 lg:grid-cols-6 xl:grid-cols-7 md:gap-6 md:pb-0 md:mx-0 md:px-0 scrollbar-hide">
+          <div className="flex items-start overflow-x-auto snap-x snap-mandatory gap-4 pb-4 md:grid md:grid-cols-3 lg:grid-cols-6 xl:grid-cols-7 md:gap-6 md:pb-0 scrollbar-hide">
             {categories.slice(0, 7).map((cat) => {
               const isOpen = expandedCategory === cat.slug;
               return (
@@ -373,8 +373,8 @@ export const HomePage = () => {
 
       {/* Trust Indicators */}
       <section className="py-16 md:py-24 bg-[#F9F9F8]">
-        <div className="container mx-auto">
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-6 lg:gap-8 px-4">
+        <div className="container mx-auto px-4">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-6 lg:gap-8">
             {[
               { icon: ShieldCheck, title: t('home.trust.cleanIngredients'), desc: t('home.trust.cleanDesc') },
               { icon: UserCheck, title: t('home.trust.dermatologist'), desc: t('home.trust.dermDesc') },
@@ -393,15 +393,15 @@ export const HomePage = () => {
 
       {/* Trending Horizontal Scroll */}
       <section className="py-16 md:py-24 bg-white relative">
-        <div className="container mx-auto">
-          <div className="flex flex-col sm:flex-row justify-between items-end mb-8 md:mb-12 gap-4 border-b border-gray-100 pb-6 px-4">
+        <div className="container mx-auto px-4">
+          <div className="flex flex-col items-start sm:flex-row sm:items-end sm:justify-between mb-8 md:mb-12 gap-4 border-b border-gray-100 pb-6">
             <div>
               <span className="text-brand-green font-bold tracking-widest uppercase text-xs mb-3 flex items-center gap-2">{t('home.favorites')}</span>
               <h2 className="font-heading text-3xl md:text-4xl font-bold text-gray-900 tracking-tight">{t('home.trending')}</h2>
             </div>
             <Link to="/products" className="hidden md:block"><Button variant="ghost" className="text-sm font-semibold" rightIcon={<ArrowRight className="w-4 h-4" />}>{t('common.viewAll')}</Button></Link>
           </div>
-          <div className="flex overflow-x-auto snap-x snap-mandatory gap-6 px-6 pb-12 md:grid md:grid-cols-4 md:gap-x-6 md:gap-y-12 md:px-4 md:pb-0 scrollbar-hide">
+          <div className="flex overflow-x-auto snap-x snap-mandatory gap-4 pb-4 md:grid md:grid-cols-4 md:gap-x-6 md:gap-y-12 md:pb-0 scrollbar-hide">
             {trendingProducts.map((product, idx) => (
                 <div key={product.id} className="min-w-[260px] md:min-w-0 snap-start animate-fade-in-up" style={{ animationDelay: `${idx * 100}ms` }}><ProductCard product={product} sizes={CARD_SIZES.rail4} /></div>
             ))}
@@ -410,10 +410,10 @@ export const HomePage = () => {
       </section>
 
       {/* Shop by Skin Type - DYNAMIC */}
-      <section className="py-24 bg-brand-dark text-white overflow-hidden relative">
+      <section className="py-16 md:py-24 bg-brand-dark text-white overflow-hidden relative">
         <div className="absolute top-0 right-0 w-[50%] h-full bg-gradient-to-l from-gray-900 to-transparent opacity-50"></div>
         <div className="container mx-auto px-4 relative z-10">
-          <div className="flex flex-col md:flex-row justify-between items-end mb-16 gap-6">
+          <div className="flex flex-col md:flex-row justify-between items-end mb-8 md:mb-12 gap-6">
              <div className="max-w-2xl">
                 <span className="text-brand-green font-bold tracking-[0.2em] uppercase text-xs mb-4 block flex items-center gap-2"><Sparkles className="w-3 h-3" />{t('home.personalized')}</span>
                 <h2 className="font-heading text-4xl md:text-6xl font-bold tracking-tight text-white mb-6 leading-[0.95]">{t('home.skinTypeTitle')}</h2>
@@ -421,7 +421,7 @@ export const HomePage = () => {
              </div>
              <Link to="/products"><Button variant="secondary" className="hidden md:flex bg-transparent border-white/20 text-white hover:bg-white hover:text-brand-dark">{t('home.viewSkinTypes')}</Button></Link>
           </div>
-          <div className="flex overflow-x-auto snap-x snap-mandatory gap-4 pb-8 -mx-4 px-4 md:grid md:grid-cols-5 md:gap-4 md:pb-0 md:mx-0 md:px-0 scrollbar-hide">
+          <div className="flex overflow-x-auto snap-x snap-mandatory gap-4 pb-4 md:grid md:grid-cols-5 md:gap-4 md:pb-0 scrollbar-hide">
              {skinTypeContent.map((type, idx) => {
                  const Icon = SKIN_TYPE_ICONS[type.key.toLowerCase()] || Activity;
                  return (
@@ -459,13 +459,14 @@ export const HomePage = () => {
       </section>
 
       {/* Brand Section */}
-      <section className="py-20 bg-white border-t border-gray-100">
-        <div className="container mx-auto px-4 text-center mb-16">
+      <section className="py-16 md:py-24 bg-white border-t border-gray-100">
+        <div className="container mx-auto px-4">
+        <div className="text-center mb-8 md:mb-12">
           <span className="text-brand-green font-bold tracking-widest uppercase text-xs mb-3 block">{t('home.brandsSubtitle')}</span>
           <h2 className="font-heading text-4xl font-bold text-gray-900 tracking-tight">{t('home.brandsTitle')}</h2>
           <p className="text-gray-500 mt-4 max-w-lg mx-auto font-light text-lg">{t('home.brandsDesc')}</p>
         </div>
-        <div className="container mx-auto px-4 flex overflow-x-auto snap-x snap-mandatory gap-4 pb-8 md:grid md:grid-cols-2 lg:grid-cols-4 md:gap-6 md:pb-0 scrollbar-hide">
+        <div className="flex overflow-x-auto snap-x snap-mandatory gap-4 pb-4 md:grid md:grid-cols-2 lg:grid-cols-4 md:gap-6 md:pb-0 scrollbar-hide">
           {brands.map((brand) => (
               <Link key={brand.id} to={`/brand/${brand.slug}`} className="group relative aspect-[4/5] min-w-[260px] md:min-w-0 rounded-2xl overflow-hidden snap-start transition-all duration-500 hover:shadow-xl hover:shadow-gray-200">
                   <div className="absolute inset-0">
@@ -493,6 +494,7 @@ export const HomePage = () => {
                   </div>
               </Link>
           ))}
+        </div>
         </div>
       </section>
 
@@ -524,13 +526,13 @@ export const HomePage = () => {
       
       <RecentlyViewed />
       {social && social.images.length > 0 && (
-        <section className="py-20 bg-white">
-           <div className="container mx-auto px-4 text-center mb-12">
+        <section className="py-16 md:py-24 bg-white">
+           <div className="container mx-auto px-4 text-center mb-8 md:mb-12">
               <a href={social.profileUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center justify-center gap-2 mb-4 px-4 py-1.5 rounded-full bg-gray-50 text-gray-900 border border-gray-100 shadow-sm hover:border-brand-green transition-colors"><Instagram className="w-4 h-4" /><span className="font-bold tracking-widest text-xs uppercase">{social.handle}</span></a>
               <h2 className="font-heading text-4xl font-bold text-gray-900 tracking-tight mb-4">{pick(social.title, social.titleKa)}</h2>
               <p className="text-gray-500 font-light text-lg max-w-lg mx-auto">{pick(social.subtitle, social.subtitleKa)}</p>
            </div>
-           <div className="grid grid-cols-2 md:grid-cols-5 gap-1 md:gap-4 px-2 md:px-8">
+           <div className="container mx-auto grid grid-cols-2 md:grid-cols-5 gap-2 md:gap-4 px-4">
               {social.images.map((url, i) => (
                   <a
                     key={`${url}-${i}`}

@@ -43,6 +43,10 @@ export const WelcomeOfferRegisterForm: React.FC<Props> = ({ onComplete }) => {
       setError(t('auth.passwordTooShort'));
       return;
     }
+    if (!marketingOptIn) {
+      setError(t('welcomeOffer.marketingRequired'));
+      return;
+    }
     setLoading(true);
     try {
       const result = await AuthService.register({
@@ -85,24 +89,26 @@ export const WelcomeOfferRegisterForm: React.FC<Props> = ({ onComplete }) => {
 
   if (success) {
     return (
-      <div className="flex min-h-[280px] flex-col justify-center" aria-live="polite">
-        <div className="mb-6 flex h-11 w-11 items-center justify-center rounded-full bg-brand-green text-brand-dark">
+      <div className="flex flex-col justify-center gap-6 py-4" aria-live="polite">
+        <div className="flex h-11 w-11 items-center justify-center rounded-full bg-brand-green text-brand-dark">
           <Check className="h-5 w-5" strokeWidth={2.5} />
         </div>
-        <h3 className="font-heading text-2xl font-bold tracking-[-0.025em] text-brand-dark">
-          {success === 'signed-in'
-            ? t('welcomeOffer.successTitle')
-            : t('auth.checkEmailTitle')}
-        </h3>
-        <p className="mt-3 max-w-sm text-sm leading-6 text-[#5B6252]">
-          {success === 'signed-in'
-            ? t('welcomeOffer.successBody')
-            : t('auth.checkEmailBody', { email })}
-        </p>
+        <div className="flex flex-col gap-3">
+          <h3 className="font-heading text-2xl font-bold tracking-[-0.025em] text-brand-dark">
+            {success === 'signed-in'
+              ? t('welcomeOffer.successTitle')
+              : t('auth.checkEmailTitle')}
+          </h3>
+          <p className="max-w-sm text-sm leading-6 text-[#5B6252]">
+            {success === 'signed-in'
+              ? t('welcomeOffer.successBody')
+              : t('auth.checkEmailBody', { email })}
+          </p>
+        </div>
         <Button
           type="button"
           onClick={onComplete}
-          className="mt-8 w-full text-brand-dark"
+          className="w-full text-brand-dark"
           rightIcon={<ArrowRight className="h-4 w-4" />}
         >
           {t('welcomeOffer.startShopping')}
@@ -115,7 +121,7 @@ export const WelcomeOfferRegisterForm: React.FC<Props> = ({ onComplete }) => {
     <form
       onSubmit={submit}
       onFocus={noteStarted}
-      className="space-y-3 [&_label]:mb-1.5"
+      className="flex flex-col gap-4 [&_label]:mb-1.5"
     >
       {error && (
         <div role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm leading-5 text-red-700">
@@ -149,17 +155,19 @@ export const WelcomeOfferRegisterForm: React.FC<Props> = ({ onComplete }) => {
         required
         className="h-11 rounded-xl"
       />
-      <label className="flex items-start gap-2.5 text-xs leading-5 text-[#5B6252]">
-        <input
-          type="checkbox"
-          name="marketingEmailOptIn"
-          className="mt-0.5 h-4 w-4 shrink-0 rounded border-gray-300 text-brand-green focus:ring-brand-green"
-          checked={marketingOptIn}
-          onChange={event => setMarketingOptIn(event.target.checked)}
-        />
-        <span>{t('auth.marketingEmailOptIn')}</span>
-      </label>
-      <p className="text-[11px] leading-4 text-[#6C7364]">
+      <div className="flex flex-col gap-2">
+        <label className="flex items-start gap-2.5 text-xs leading-5 text-[#5B6252]">
+          <input
+            type="checkbox"
+            name="marketingEmailOptIn"
+            className="mt-0.5 h-4 w-4 shrink-0 rounded border-gray-300 text-brand-green focus:ring-brand-green"
+            checked={marketingOptIn}
+            required
+            onChange={event => setMarketingOptIn(event.target.checked)}
+          />
+          <span>{t('welcomeOffer.marketingOptIn')}</span>
+        </label>
+        <p className="text-[11px] leading-4 text-[#6C7364]">
         <Trans
           i18nKey="welcomeOffer.legal"
           components={{
@@ -167,7 +175,8 @@ export const WelcomeOfferRegisterForm: React.FC<Props> = ({ onComplete }) => {
             privacy: <Link to="/privacy" className="underline decoration-[#A8B09A] underline-offset-2 hover:text-brand-dark" />,
           }}
         />
-      </p>
+        </p>
+      </div>
       <Button
         type="submit"
         isLoading={loading}

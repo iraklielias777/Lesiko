@@ -171,6 +171,7 @@ test('inline registration shows the email-confirmation state', async ({ page }) 
   await dialog.getByLabel('First Name').fill('Nino');
   await dialog.getByLabel('Email Address').fill('nino@example.com');
   await dialog.getByLabel('Password').fill('safe-password');
+  await dialog.getByRole('checkbox', { name: /unlock 10% off my first order/i }).check();
   await dialog.getByRole('button', { name: /Create account and unlock 10%/i }).click();
   await expect(dialog.getByRole('heading', { name: 'Confirm your email' })).toBeVisible();
   await expect(dialog).toContainText('nino@example.com');
@@ -192,6 +193,7 @@ test('inline registration exposes provider errors without closing', async ({ pag
   await dialog.getByLabel('First Name').fill('Nino');
   await dialog.getByLabel('Email Address').fill('existing@example.com');
   await dialog.getByLabel('Password').fill('safe-password');
+  await dialog.getByRole('checkbox', { name: /unlock 10% off my first order/i }).check();
   await dialog.getByRole('button', { name: /Create account and unlock 10%/i }).click();
   await expect(dialog.getByRole('alert')).toContainText(/already exists/i);
   await expect(dialog).toBeVisible();
@@ -253,6 +255,7 @@ test('inline registration keeps the signed-in success state visible', async ({ p
   await dialog.getByLabel('First Name').fill('Mari');
   await dialog.getByLabel('Email Address').fill(email);
   await dialog.getByLabel('Password').fill('safe-password');
+  await dialog.getByRole('checkbox', { name: /unlock 10% off my first order/i }).check();
   await dialog.getByRole('button', { name: /Create account and unlock 10%/i }).click();
   await expect(dialog.getByRole('heading', { name: 'Your welcome offer is ready.' })).toBeVisible();
   await dialog.getByRole('button', { name: /Start shopping/i }).click();
