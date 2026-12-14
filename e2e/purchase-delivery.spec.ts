@@ -53,9 +53,10 @@ test('live delivery quote from checkout (fallback or courier list)', async ({ pa
     await page.getByRole('button', { name: 'Continue' }).click();
   }
 
-  await expect(page.getByRole('heading', { name: 'Send this order in chat' })).toBeVisible({ timeout: 20_000 });
-  await expect(page.getByRole('button', { name: 'Open chat' })).toBeVisible();
-  expect(captured.quotes?.length ?? 0).toBe(0);
+  await expect(page.getByRole('heading', { name: 'This is a test payment.' })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole('button', { name: 'Back to the shop' })).toBeVisible();
+  await expect(page.locator('#flitt-checkout')).toHaveCount(0);
+  expect(captured.quotes?.length ?? 0).toBeGreaterThan(0);
 });
 
 test('mocked QuickShipper quotes: pick courier, persist snapshot, open payment', async ({ page }) => {
@@ -75,10 +76,11 @@ test('mocked QuickShipper quotes: pick courier, persist snapshot, open payment',
   await expect(page.locator('form').getByText('GEL\u00a08.50').or(page.locator('form').getByText('GEL 8.50'))).toBeVisible();
 
   await page.getByRole('button', { name: 'Continue' }).click();
-  await expect(page.getByRole('heading', { name: 'Send this order in chat' })).toBeVisible();
-  await expect(page.getByText('Card payment is coming soon.')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'This is a test payment.' })).toBeVisible();
+  await expect(page.getByText('No card is charged.')).toBeVisible();
   await expect(page.locator('#flitt-checkout')).toHaveCount(0);
-  expect(captured.quotes?.length ?? 0).toBe(0);
+  const saved = captured.quotes?.[0] as { p_order?: { shippingQuote?: { providerName?: string } } } | undefined;
+  expect(saved?.p_order?.shippingQuote?.providerName).toBe('Tb Delivery');
 });
 
 test('unknown address blocks payment and does not create an order', async ({ page }) => {
@@ -95,7 +97,7 @@ test('unknown address blocks payment and does not create an order', async ({ pag
 
   await page.getByRole('button', { name: 'Check delivery options' }).click();
   await expect(page.getByText(/could not find that address|street number or landmark/i)).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Send this order in chat' })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'This is a test payment.' })).toHaveCount(0);
   expect(captured.quotes?.length ?? 0).toBe(0);
 });
 

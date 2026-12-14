@@ -162,6 +162,9 @@ export async function stubPaymentStack(page: Page, captured: { quotes?: unknown[
         tax: 1.34,
       });
     }
+    if (url.includes('/checkout-hold')) {
+      return json(route, { ok: true });
+    }
     if (url.includes('/order-status') || url.includes('/lookup')) {
       return json(route, {
         id: '00000000-0000-4000-8000-000000000001',

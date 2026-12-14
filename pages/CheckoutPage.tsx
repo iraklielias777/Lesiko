@@ -25,6 +25,9 @@ import { WelcomeOfferService } from '../services/welcome-offer-service';
 
 type CheckoutStep = 'shipping' | 'payment';
 
+/** Temporary. Set false to show the Flitt card form again. */
+const CARD_PAYMENTS_HELD = true;
+
 export const CheckoutPage = () => {
   const fmt = useFormatPrice();
   const { t, i18n } = useTranslation();
@@ -40,6 +43,8 @@ export const CheckoutPage = () => {
   const [pendingOrderId, setPendingOrderId] = useState<string | null>(
     () => sessionStorage.getItem(PaymentService.PENDING_ORDER_KEY),
   );
+  const [heldOrderNumber, setHeldOrderNumber] = useState<string | null>(null);
+  const [holdAttempt, setHoldAttempt] = useState(0);
   const [chargedTotal, setChargedTotal] = useState<number | null>(null);
   const [serverPricing, setServerPricing] = useState<{
     subtotal: number;
@@ -357,6 +362,61 @@ export const CheckoutPage = () => {
   };
 
   useEffect(() => {
+    if (!CARD_PAYMENTS_HELD) return;
+    if (step !== 'payment' || items.length === 0 || refreshing) return;
+
+    let cancelled = false;
+    const fingerprint = cartCheckoutFingerprint(
+      items,
+      address,
+      selectedCourier ? String(selectedCourier.providerId) : 'fallback',
+    );
+
+    const boot = async () => {
+      setIsLoading(true);
+      setError(null);
+      try {
+        const reuseOrderId = PaymentService.getReusablePendingOrderId(fingerprint);
+        const saved = await PaymentService.saveHeldOrder(makeOrder(), {
+          reuseOrderId,
+          bootKey: fingerprint,
+        });
+        if (cancelled) return;
+
+        setPendingOrderId(saved.orderId);
+        setHeldOrderNumber(saved.orderNumber);
+        setServerPricing({
+          subtotal: saved.subtotal,
+          discountAmount: saved.discountAmount,
+          shipping: saved.shipping,
+          tax: saved.tax,
+          total: saved.total,
+        });
+        RecallCheckout.linkOrder(saved.orderId, saved.publicToken);
+        if (saved.created) {
+          WhisperrEvents.checkoutContactSubmitted({
+            checkoutId: startCheckout(),
+            orderId: saved.orderId,
+            isSignedIn: isAuthenticated,
+            cartLineCount: items.length,
+          });
+        }
+        await PaymentService.notifyCheckoutHeld(saved.orderId, saved.publicToken);
+      } catch (err: any) {
+        if (!cancelled) setError(err?.message || t('checkout.requestFailed'));
+      } finally {
+        if (!cancelled) setIsLoading(false);
+      }
+    };
+
+    boot();
+    return () => { cancelled = true; };
+    // The hold runs once per arrival at payment, and again only when Retry is pressed.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [step, refreshing, holdAttempt]);
+
+  useEffect(() => {
+    if (CARD_PAYMENTS_HELD) return;
     if (step !== 'payment' || items.length === 0 || refreshing) return;
     if (mountedTokenRef.current) return;
 
@@ -694,7 +754,62 @@ export const CheckoutPage = () => {
               </form>
             )}
 
-            {step === 'payment' && (
+            {step === 'payment' && CARD_PAYMENTS_HELD && (
+              <div className="bg-white rounded-lg shadow-sm p-6 animate-fade-in">
+                {isLoading && (
+                  <div className="flex flex-col items-center justify-center py-16 text-gray-500 gap-3">
+                    <Loader2 className="w-8 h-8 animate-spin text-brand-green" />
+                    <p className="text-sm">{t('checkout.holdSending')}</p>
+                  </div>
+                )}
+                {!isLoading && !error && heldOrderNumber && (
+                  <>
+                    <p className="text-xs font-bold uppercase tracking-wider text-brand-green mb-3">
+                      {t('checkout.holdLabel')}
+                    </p>
+                    <h2 className="text-xl font-heading font-bold text-gray-900 mb-3">
+                      {t('checkout.holdTitle')}
+                    </h2>
+                    <p className="text-sm text-gray-600 leading-relaxed">{t('checkout.holdNotCharged')}</p>
+                    <p className="text-sm text-gray-600 leading-relaxed mt-2">
+                      {t('checkout.holdReachOut', { email: address.email })}
+                    </p>
+                    <p className="mt-6 text-sm text-gray-500">
+                      {t('checkout.order')}{' '}
+                      <span className="font-heading font-bold text-gray-900">{heldOrderNumber}</span>
+                    </p>
+                  </>
+                )}
+                {!isLoading && error && (
+                  <div className="bg-red-50 border border-red-200 text-red-600 px-4 py-3 rounded mb-6">
+                    <p>{error}</p>
+                    <button
+                      type="button"
+                      className="mt-3 text-sm font-medium text-gray-900 underline"
+                      onClick={() => setHoldAttempt((n) => n + 1)}
+                    >
+                      {t('checkout.retry')}
+                    </button>
+                  </div>
+                )}
+                <div className="mt-8 flex justify-between items-center gap-4">
+                  <button
+                    type="button"
+                    onClick={() => setStep('shipping')}
+                    className="text-gray-500 hover:text-gray-900 font-medium"
+                  >
+                    {t('checkout.backToShipping')}
+                  </button>
+                  {!isLoading && !error && heldOrderNumber && (
+                    <Button type="button" size="lg" onClick={() => navigate('/')}>
+                      {t('checkout.holdBackToShop')}
+                    </Button>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {step === 'payment' && !CARD_PAYMENTS_HELD && (
               <div className="bg-white rounded-lg shadow-sm p-6 animate-fade-in">
                 <h2 className="text-xl font-heading font-bold mb-2 flex items-center gap-2">
                   <CreditCard className="w-5 h-5 text-brand-green" />

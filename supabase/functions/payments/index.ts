@@ -6,6 +6,7 @@
 // order-status  — confirmation polling for guests; requires orderId + publicToken
 //                 (RLS blocks anon SELECT on orders).
 // lookup        — guest track-order via order number + email.
+// checkout-hold — records one admin alert for a pending test checkout.
 // payment-status — staff set an order's payment status; the move to paid
 //                 reports the paid order (admin JWT only).
 //
@@ -861,6 +862,44 @@ const orderStatus = async (req: Request): Promise<Response> => {
   return json(serializeOrder(order));
 };
 
+/** One admin alert for a saved test checkout. Does not charge or reprice. */
+const checkoutHold = async (req: Request): Promise<Response> => {
+  const body = await parseBody(req);
+  const orderId = String(body.orderId ?? '');
+  const publicToken = String(body.publicToken ?? '').trim();
+  if (!orderId || !publicToken) {
+    return json({ error: 'orderId and publicToken are required' }, 400);
+  }
+
+  const { data: order, error } = await admin
+    .from('orders')
+    .select('id, order_number, customer_email, payment_status')
+    .eq('id', orderId)
+    .eq('public_token', publicToken)
+    .maybeSingle();
+
+  if (error || !order) return json({ error: 'Order not found' }, 404);
+
+  const { data: existing } = await admin
+    .from('ops_alerts')
+    .select('id')
+    .eq('kind', 'checkout_held')
+    .contains('context', { orderId })
+    .limit(1)
+    .maybeSingle();
+
+  if (!existing) {
+    await alert(
+      'checkout_held',
+      'info',
+      `Test checkout ${order.order_number} from ${order.customer_email}. Card was not charged — reach out.`,
+      { orderId, orderNumber: order.order_number, email: order.customer_email },
+    );
+  }
+
+  return json({ ok: true });
+};
+
 /** Public guest lookup: order number + checkout email (not UUID alone). */
 const lookupOrder = async (req: Request): Promise<Response> => {
   const body = await parseBody(req);
@@ -900,11 +939,14 @@ Deno.serve(async (req) => {
     if (req.method === 'POST' && route.startsWith('/lookup')) {
       return await lookupOrder(req);
     }
+    if (req.method === 'POST' && route.startsWith('/checkout-hold')) {
+      return await checkoutHold(req);
+    }
     if (req.method === 'POST' && route.startsWith('/payment-status')) {
       return await setPaymentStatus(req);
     }
 
-    return json({ error: 'Not found. Try /create-token, /callback, /order-status, /lookup or /payment-status' }, 404);
+    return json({ error: 'Not found. Try /create-token, /callback, /order-status, /lookup, /checkout-hold or /payment-status' }, 404);
   } catch (error) {
     console.error('payments function failed', error);
     return json({ error: error instanceof Error ? error.message : 'Unexpected error' }, 500);

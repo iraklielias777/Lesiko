@@ -51,6 +51,19 @@ let flittAssetsPromise: Promise<void> | null = null;
 
 /** Dedupes StrictMode double-mount so only one create-order/token runs. */
 let inflightBoot: { key: string; promise: Promise<FlittTokenResult> } | null = null;
+let inflightHold: { key: string; promise: Promise<HeldCheckout> } | null = null;
+
+export interface HeldCheckout {
+  orderId: string;
+  orderNumber: string;
+  publicToken: string;
+  created: boolean;
+  subtotal: number;
+  discountAmount: number;
+  shipping: number;
+  tax: number;
+  total: number;
+}
 
 const paymentsUrl = (path: string) =>
   `${SUPABASE_URL}/functions/v1/payments${path}`;
@@ -209,6 +222,77 @@ export const PaymentService = {
       if (inflightBoot?.promise === promise) inflightBoot = null;
     }
   },
+
+  /**
+   * Save a pending order for the temporary checkout hold. No Flitt token.
+   * The same cart fingerprint reuses the order already stored in this tab.
+   */
+  saveHeldOrder: async (
+    order: Order,
+    opts?: { reuseOrderId?: string | null; bootKey?: string },
+  ): Promise<HeldCheckout> => {
+    const key = opts?.bootKey || order.orderNumber;
+    if (inflightHold && inflightHold.key === key) return inflightHold.promise;
+
+    const promise = (async (): Promise<HeldCheckout> => {
+      let orderId = opts?.reuseOrderId || '';
+      let publicToken = orderId ? sessionStorage.getItem(PENDING_TOKEN_KEY) || '' : '';
+      let created = false;
+      let saved: HeldCheckout | null = null;
+
+      if (orderId && publicToken) {
+        try {
+          const status = await PaymentService.getOrderStatus(orderId, publicToken);
+          if (status.paymentStatus === 'pending' || status.paymentStatus === 'failed') {
+            saved = {
+              orderId,
+              orderNumber: status.orderNumber,
+              publicToken,
+              created: false,
+              subtotal: status.subtotal,
+              discountAmount: status.discountAmount ?? 0,
+              shipping: status.shipping,
+              tax: status.tax,
+              total: status.total,
+            };
+          }
+        } catch {
+          saved = null;
+        }
+      }
+
+      if (!saved) {
+        const createdOrder = await PaymentService.createPendingOrder(order);
+        orderId = createdOrder.orderId;
+        publicToken = createdOrder.publicToken;
+        created = true;
+        if (opts?.bootKey) PaymentService.rememberPendingCheckout(orderId, opts.bootKey, publicToken);
+        saved = {
+          orderId,
+          orderNumber: createdOrder.orderNumber,
+          publicToken,
+          created,
+          subtotal: createdOrder.subtotal,
+          discountAmount: createdOrder.discountAmount,
+          shipping: createdOrder.shipping,
+          tax: createdOrder.tax,
+          total: createdOrder.total,
+        };
+      }
+
+      return saved;
+    })();
+
+    inflightHold = { key, promise };
+    try {
+      return await promise;
+    } finally {
+      if (inflightHold?.promise === promise) inflightHold = null;
+    }
+  },
+
+  notifyCheckoutHeld: (orderId: string, publicToken: string) =>
+    invokePayments<{ ok: boolean }>('/checkout-hold', { orderId, publicToken }),
 
   rememberPendingCheckout: (orderId: string, fingerprint: string, publicToken: string) => {
     sessionStorage.setItem(PENDING_ORDER_KEY, orderId);
