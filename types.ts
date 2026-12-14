@@ -178,6 +178,7 @@ export interface ShippingQuote {
   fee: number;
   etaMinutes?: number;
   parcelDimensionId?: number;
+  providerFeeId?: string;
   fromLat?: number;
   fromLng?: number;
   toLat?: number;

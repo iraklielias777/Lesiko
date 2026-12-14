@@ -8,6 +8,7 @@ export interface CourierQuoteOption {
   fee: number;
   etaMinutes?: number;
   parcelDimensionId?: number;
+  providerFeeId?: string;
 }
 
 export interface QuoteResponse {
@@ -124,6 +125,7 @@ export const DeliveryService = {
     fee: option.fee,
     etaMinutes: option.etaMinutes,
     parcelDimensionId: option.parcelDimensionId,
+    providerFeeId: option.providerFeeId,
     fromLat: coords.fromLat,
     fromLng: coords.fromLng,
     toLat: coords.lat,

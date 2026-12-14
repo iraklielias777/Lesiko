@@ -143,19 +143,26 @@ export interface QsProviderQuote {
   etaMinutes?: number;
   hasWeight: boolean;
   parcelDimensionId?: number;
+  providerFeeId?: string;
 }
 
 const mapProvider = (raw: unknown): QsProviderQuote | null => {
   const row = asRecord(raw);
   if (!row) return null;
   const id = asNum(pick(row, 'providerId', 'ProviderId', 'id', 'Id'));
-  const fee = asNum(pick(row, 'fee', 'Fee', 'serviceFee', 'ServiceFee', 'orderPrice', 'OrderPrice', 'price', 'Price'));
+  const prices = Array.isArray(row.prices) ? row.prices : Array.isArray(row.Prices) ? row.Prices : [];
+  const firstPrice = asRecord(prices[0]);
+  const fee = asNum(pick(row, 'fee', 'Fee', 'serviceFee', 'ServiceFee', 'orderPrice', 'OrderPrice', 'price', 'Price'))
+    ?? (firstPrice ? asNum(pick(firstPrice, 'amount', 'Amount')) : null)
+    ?? asNum(pick(row, 'minPrice', 'MinPrice'));
   if (id == null || fee == null || fee < 0) return null;
   const name = String(pick(row, 'providerName', 'ProviderName', 'name', 'Name') || 'Courier');
-  const logo = pick(row, 'logoUrl', 'LogoUrl');
-  const eta = asNum(pick(row, 'approximateDeliveryMin', 'ApproximateDeliveryMin', 'etaMinutes'));
+  const logo = pick(row, 'logoUrl', 'LogoUrl', 'providerLogoUrl', 'ProviderLogoUrl');
+  const eta = asNum(pick(row, 'approximateDeliveryMin', 'ApproximateDeliveryMin', 'etaMinutes'))
+    ?? (firstPrice ? asNum(pick(firstPrice, 'timeEstimateMinutes', 'TimeEstimateMinutes')) : null);
   const hasWeight = Boolean(pick(row, 'hasWeight', 'HasWeight'));
-  const parcel = asNum(pick(row, 'parcelDimensionId', 'ParcelDimensionId'));
+  const parcel = asNum(pick(row, 'parcelDimensionId', 'ParcelDimensionId', 'parcelDimensionsId', 'ParcelDimensionsId'));
+  const feeId = firstPrice ? pick(firstPrice, 'id', 'Id') : undefined;
   return {
     providerId: id,
     providerName: name,
@@ -164,6 +171,7 @@ const mapProvider = (raw: unknown): QsProviderQuote | null => {
     etaMinutes: eta != null && eta > 0 ? Math.round(eta) : undefined,
     hasWeight,
     parcelDimensionId: parcel ?? undefined,
+    providerFeeId: feeId != null && String(feeId) !== '' ? String(feeId) : undefined,
   };
 };
 
@@ -199,7 +207,7 @@ export const getFees = async (from: Pickup, to: Dropoff): Promise<QsProviderQuot
       const weights = await qsFetch(`/v1/Order/weights?${weightParams}`);
       const options = findArray(weights, 'weights', 'Weights', 'data');
       const first = asRecord(options[0]);
-      const id = first ? asNum(pick(first, 'parcelDimensionId', 'ParcelDimensionId', 'id', 'Id')) : null;
+      const id = first ? asNum(pick(first, 'parcelDimensionId', 'ParcelDimensionId', 'parcelDimensionsId', 'ParcelDimensionsId', 'id', 'Id')) : null;
       if (id != null) quote.parcelDimensionId = id;
     } catch (err) {
       console.error('QS weights failed', err);
@@ -242,45 +250,46 @@ export const splitPhone = (raw: string): { prefix: string; number: string } => {
   return { prefix: '995', number: digits };
 };
 
+const phonePrefix = (raw: string): { prefix: string; number: string } => {
+  const split = splitPhone(raw);
+  const prefix = split.prefix.startsWith('+') ? split.prefix : `+${split.prefix}`;
+  return { prefix, number: split.number };
+};
+
+const party = (input: { address: string; city: string; lat: number; lng: number; comment: string; name: string; phone: string }) => {
+  const phone = phonePrefix(input.phone);
+  return {
+    address: input.address,
+    longitude: input.lng,
+    latitude: input.lat,
+    addressComment: input.comment || '',
+    name: input.name,
+    phonePrefix: phone.prefix,
+    phone: phone.number,
+    city: input.city,
+    country: 'Georgia',
+  };
+};
+
 export const createDraftOrder = async (input: {
   pickup: Pickup;
   dropoff: Dropoff;
   providerId: number;
+  providerFeeId?: string;
   parcelDimensionId?: number;
   comment: string;
 }): Promise<CreatedShipment> => {
-  const phone = splitPhone(input.dropoff.phone);
-  const pickupPhone = splitPhone(input.pickup.phone);
   const body: Record<string, unknown> = {
-    Status: 'Draft',
-    DeliveryType: 'ASAP',
-    Channel: 'DeliveryApi',
-    ProviderId: input.providerId,
-    Comment: input.comment,
-    FromStreetName: input.pickup.address,
-    FromCityName: input.pickup.city,
-    FromLatitude: input.pickup.lat,
-    FromLongitude: input.pickup.lng,
-    FromAddressComment: input.pickup.comment || '',
-    ToStreetName: input.dropoff.address,
-    ToCityName: input.dropoff.city,
-    ToLatitude: input.dropoff.lat,
-    ToLongitude: input.dropoff.lng,
-    ToAddressComment: input.dropoff.comment || '',
-    AddressFrom: input.pickup.address,
-    AddressTo: input.dropoff.address,
-    Customer: {
-      Name: input.dropoff.name,
-      PhonePrefix: phone.prefix,
-      PhoneNumber: phone.number,
-    },
-    Pickup: {
-      Name: input.pickup.name,
-      PhonePrefix: pickupPhone.prefix,
-      PhoneNumber: pickupPhone.number,
+    carDelivery: false,
+    comment: input.comment,
+    dropOffInfo: party(input.dropoff),
+    pickUpInfo: party(input.pickup),
+    provider: {
+      providerId: input.providerId,
+      ...(input.providerFeeId ? { providerFeeId: input.providerFeeId } : {}),
     },
   };
-  if (input.parcelDimensionId != null) body.ParcelDimensionId = input.parcelDimensionId;
+  if (input.parcelDimensionId != null) body.parcelDimensionId = String(input.parcelDimensionId);
 
   const json = await qsFetch('/v1/order', { method: 'POST', body: JSON.stringify(body) });
   const created = mapCreated(json);
@@ -288,10 +297,27 @@ export const createDraftOrder = async (input: {
   return created;
 };
 
+export const confirmOrder = async (orderId: number): Promise<{ status?: string; trackingUrl?: string }> => {
+  const json = await qsFetch('/v1/order/confirm', {
+    method: 'POST',
+    body: JSON.stringify({ orderId: String(orderId) }),
+  });
+  const root = unwrap(json);
+  const status = String(pick(root, 'orderStatus', 'OrderStatus', 'status', 'Status') || '');
+  const tracking = pick(root, 'trackingUrl', 'TrackingUrl', 'trackingNumber', 'TrackingNumber');
+  if (status === 'Cancelled') {
+    throw new QsError('Courier rejected the shipment');
+  }
+  return {
+    status: status || undefined,
+    trackingUrl: typeof tracking === 'string' ? tracking : undefined,
+  };
+};
+
 export const setOrderStatus = async (orderId: number, status: string): Promise<void> => {
   await qsFetch('/v1/order/status', {
     method: 'POST',
-    body: JSON.stringify({ OrderId: orderId, Status: status }),
+    body: JSON.stringify({ orderId: String(orderId), status }),
   });
 };
 

@@ -3,7 +3,7 @@
 // quote     — checkout asks for courier fees for a dropoff. Pickup always
 //             comes from Admin → Settings, never from the browser.
 // requote   — payments re-checks the stored provider before minting Flitt.
-// dispatch  — create a Draft QS job and lift it to ReadyForPickup after paid.
+// dispatch  — create a Draft QS job and confirm it after paid.
 // cancel    — try QS Cancelled while no courier is assigned.
 // webhook   — OrderStatusChange; secrecy is the path token (docs have no HMAC).
 //
@@ -17,6 +17,7 @@ import {
   asRecord,
   CreatedShipment,
   createDraftOrder,
+  confirmOrder,
   geocode,
   getFees,
   getOrder,
@@ -238,6 +239,7 @@ const handleQuote = async (req: Request): Promise<Response> => {
         fee: q.fee,
         etaMinutes: q.etaMinutes,
         parcelDimensionId: q.parcelDimensionId,
+        providerFeeId: q.providerFeeId,
       })),
       lat,
       lng,
@@ -271,6 +273,7 @@ const snapshotQuote = (raw: unknown) => {
       providerName: String(q.providerName || ''),
       fee,
       parcelDimensionId: asNum(q.parcelDimensionId) ?? undefined,
+      providerFeeId: q.providerFeeId != null && String(q.providerFeeId) !== '' ? String(q.providerFeeId) : undefined,
       fromLat: asNum(q.fromLat),
       fromLng: asNum(q.fromLng),
       toLat: asNum(q.toLat),
@@ -425,14 +428,17 @@ const dispatchOrder = async (orderId: string): Promise<{ ok: boolean; error?: st
         phone,
       },
       providerId: quote.providerId,
+      providerFeeId: quote.providerFeeId,
       parcelDimensionId: quote.parcelDimensionId,
       comment: `Lesiko ${order.order_number}`,
     });
 
     let status = created.status || 'Draft';
+    let trackingUrl = created.trackingUrl;
     if (status === 'Draft') {
-      await setOrderStatus(created.id, 'ReadyForPickup');
-      status = 'ReadyForPickup';
+      const confirmed = await confirmOrder(created.id);
+      status = confirmed.status || 'ReadyForPickup';
+      trackingUrl = confirmed.trackingUrl || trackingUrl;
     }
 
     const mapped = lesikoStatusFor(status) || 'Processing';
@@ -440,7 +446,7 @@ const dispatchOrder = async (orderId: string): Promise<{ ok: boolean; error?: st
       qs_order_id: created.id,
       qs_order_no: created.orderNo || null,
       qs_status: status,
-      qs_tracking_url: created.trackingUrl || null,
+      qs_tracking_url: trackingUrl || null,
       qs_dispatched_at: new Date().toISOString(),
       status: mapped,
     }).eq('id', orderId);
