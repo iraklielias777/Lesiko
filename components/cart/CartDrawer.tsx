@@ -1,5 +1,5 @@
 
-import React from 'react';
+import React, { useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { X, Minus, Plus, ShoppingBag, ArrowRight, Tag, Truck, Check } from 'lucide-react';
 import { useCartStore, reportCheckoutStarted } from '../../store/cart-store';
@@ -10,10 +10,12 @@ import { useTranslation } from 'react-i18next';
 import { useFormatPrice } from '../../lib/format';
 import { ProductThumb } from '../product/ProductThumb';
 import { resolvePrice } from '../../lib/pricing';
+import { setDiscoverySuppressed } from '../../lib/assistant-overlays';
+import { productDisplayName } from '../../lib/product-name';
 
 export const CartDrawer = () => {
   const fmt = useFormatPrice();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { items, isOpen, toggleCart, updateQuantity, removeItem, getSubtotal } = useCartStore();
   const freeShippingThreshold = useSettingsStore(s => s.settings.freeShippingThreshold);
   const navigate = useNavigate();
@@ -24,6 +26,11 @@ export const CartDrawer = () => {
   const progressPercent = freeShippingThreshold > 0
     ? Math.min(100, (subtotal / freeShippingThreshold) * 100)
     : 100;
+
+  useEffect(() => {
+    setDiscoverySuppressed('cart', isOpen);
+    return () => setDiscoverySuppressed('cart', false);
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
@@ -123,12 +130,13 @@ export const CartDrawer = () => {
             items.map((item) => {
               // Determine display price: variant price > base price
               const displayPrice = resolvePrice(item.product, item.selectedVariant).price;
+              const name = productDisplayName(item.product, i18n.language);
               
               return (
                 <div key={item.id} className="flex gap-4 animate-fade-in group bg-white p-3 rounded-xl border border-gray-100 hover:border-brand-green/30 transition-colors shadow-sm">
                   <ProductThumb
                     product={item.product}
-                    alt={item.product.name}
+                    alt={name}
                     size={96}
                     className="w-24 h-24 rounded-lg flex-shrink-0"
                     imgClassName="transition-transform duration-500 group-hover:scale-105"
@@ -143,7 +151,7 @@ export const CartDrawer = () => {
                     <div>
                       <h3 className="font-heading font-semibold text-gray-900 line-clamp-2 leading-tight mb-1">
                           <Link to={`/product/${item.product.slug}`} onClick={toggleCart} className="hover:text-brand-green transition-colors">
-                              {item.product.name}
+                              {name}
                           </Link>
                       </h3>
                       <p className="text-xs text-gray-500 uppercase tracking-wide">

@@ -231,6 +231,7 @@ export const resources = {
         trackShipment: "Track shipment",
         courier: "Courier",
         shippingChanged: "Shipping cost changed. Pick a courier again.",
+        courierAfterPayment: "The courier fee is charged with your order. We arrange dispatch after payment — tracking appears once the shipment is booked.",
       },
       auth: {
         marketingEmailOptIn: "Email me LesiKo news, offers and reminders about my bag. I can unsubscribe at any time.",
@@ -352,7 +353,7 @@ export const resources = {
         shopBestSellers: "Shop Best Sellers",
         viewSale: "View Sale Items",
         subtotal: "Subtotal",
-        proceedToCheckout: "Request this order"
+        proceedToCheckout: "Checkout"
       },
       help: {
         noFaqs: "No FAQs published yet.",
@@ -771,6 +772,7 @@ export const resources = {
         trackShipment: "გზავნილის თვალყური",
         courier: "კურიერი",
         shippingChanged: "მიწოდების ღირებულება შეიცვალა. აირჩიეთ კურიერი თავიდან.",
+        courierAfterPayment: "კურიერის საფასური ირიცხება შეკვეთასთან ერთად. გაგზავნას გადახდის შემდეგ ვაწყობთ — თვალყურის ბმული გამოჩნდება გზავნილის დაჯავშნის შემდეგ.",
       },
       auth: {
         marketingEmailOptIn: "მსურს ელფოსტით მივიღო LesiKo-ს სიახლეები, შეთავაზებები და შეხსენებები ჩემი კალათის შესახებ. გამოწერის გაუქმება ნებისმიერ დროს შემიძლია.",
@@ -892,7 +894,7 @@ export const resources = {
         shopBestSellers: "ბესტსელერები",
         viewSale: "ფასდაკლებები",
         subtotal: "ქვე-ჯამი",
-        proceedToCheckout: "შეკვეთის მოთხოვნა"
+        proceedToCheckout: "გადახდა"
       },
       help: {
         noFaqs: "კითხვები ჯერ არ არის.",

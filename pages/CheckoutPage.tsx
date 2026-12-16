@@ -25,8 +25,8 @@ import { WelcomeOfferService } from '../services/welcome-offer-service';
 
 type CheckoutStep = 'shipping' | 'payment';
 
-/** Temporary. Set false to show the Flitt card form again. */
-const CARD_PAYMENTS_HELD = true;
+/** Temporary. Set true to collect order requests without Flitt. */
+const CARD_PAYMENTS_HELD = false;
 
 export const CheckoutPage = () => {
   const fmt = useFormatPrice();
@@ -815,8 +815,11 @@ export const CheckoutPage = () => {
                   <CreditCard className="w-5 h-5 text-brand-green" />
                   {t('checkout.paymentMethod')}
                 </h2>
-                <p className="text-sm text-gray-500 mb-6">
+                <p className="text-sm text-gray-500 mb-4">
                   {t('checkout.pay')} {fmt(displayTotal)} · {settings.currency || 'GEL'}
+                </p>
+                <p className="text-sm text-gray-600 leading-relaxed mb-6">
+                  {t('checkout.courierAfterPayment')}
                 </p>
                 <p className="text-xs text-gray-400 mb-6">
                   <Trans

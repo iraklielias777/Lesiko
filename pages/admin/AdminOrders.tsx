@@ -11,6 +11,7 @@ import { useFormatPrice } from '../../lib/format';
 import { useToastStore } from '../../store/toast-store';
 import { TrackingLink } from '../../components/order/TrackingLink';
 import { DeliveryService } from '../../services/delivery-service';
+import { AUTO_DISPATCH_COURIER } from '../../lib/fulfilment';
 
 const paymentBadge = (status: Order['paymentStatus']) => {
   if (status === 'paid') return 'bg-green-100 text-green-700';
@@ -246,23 +247,63 @@ export const AdminOrders = () => {
                         {selectedOrder.paymentStatus === 'paid'
                           && selectedOrder.shippingQuote?.source === 'quickshipper'
                           && !selectedOrder.qsOrderId && (
-                          <button
-                            type="button"
-                            className="mt-2 text-xs font-bold text-brand-green hover:underline"
-                            onClick={async () => {
-                              try {
-                                await DeliveryService.dispatch(selectedOrder.id);
-                                const next = await OrderService.getOrderById(selectedOrder.id);
-                                if (next) setSelectedOrder(next);
-                                await fetchData();
-                                addToast('Courier booked');
-                              } catch (e: any) {
-                                addToast(e?.message || 'Could not book courier', 'error');
-                              }
-                            }}
-                          >
-                            Retry dispatch
-                          </button>
+                          <div className="mt-3 max-w-md rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-950">
+                            <p className="font-bold">Book courier manually</p>
+                            <p className="mt-1 leading-relaxed">
+                              Register this order in QuickShipper, then update fulfilment status here.
+                            </p>
+                            <ul className="mt-2 space-y-0.5 text-amber-900">
+                              <li>
+                                Courier:{' '}
+                                <span className="font-medium">
+                                  {selectedOrder.shippingQuote.providerName || t('checkout.courier')}
+                                </span>
+                              </li>
+                              <li>
+                                Quoted fee:{' '}
+                                <span className="font-medium">{fmt(selectedOrder.shippingQuote.fee)}</span>
+                              </li>
+                              {selectedOrder.shippingAddress?.phone && (
+                                <li>
+                                  Phone:{' '}
+                                  <span className="font-medium">{selectedOrder.shippingAddress.phone}</span>
+                                </li>
+                              )}
+                              <li>
+                                Drop-off:{' '}
+                                <span className="font-medium">
+                                  {[
+                                    selectedOrder.shippingAddress?.address1,
+                                    selectedOrder.shippingAddress?.address2,
+                                    [
+                                      selectedOrder.shippingAddress?.city,
+                                      selectedOrder.shippingAddress?.state,
+                                      selectedOrder.shippingAddress?.zip,
+                                    ].filter(Boolean).join(', '),
+                                  ].filter(Boolean).join(', ')}
+                                </span>
+                              </li>
+                            </ul>
+                            {AUTO_DISPATCH_COURIER && (
+                              <button
+                                type="button"
+                                className="mt-2 font-bold text-brand-ink hover:underline"
+                                onClick={async () => {
+                                  try {
+                                    await DeliveryService.dispatch(selectedOrder.id);
+                                    const next = await OrderService.getOrderById(selectedOrder.id);
+                                    if (next) setSelectedOrder(next);
+                                    await fetchData();
+                                    addToast('Courier booked');
+                                  } catch (e: any) {
+                                    addToast(e?.message || 'Could not book courier', 'error');
+                                  }
+                                }}
+                              >
+                                Book via API
+                              </button>
+                            )}
+                          </div>
                         )}
                         {selectedOrder.qsOrderId && (
                           <button
@@ -302,6 +343,7 @@ export const AdminOrders = () => {
                             <p className="text-sm text-gray-600">
                                 {[
                                     selectedOrder.customerName,
+                                    selectedOrder.shippingAddress?.phone,
                                     selectedOrder.shippingAddress?.address1,
                                     selectedOrder.shippingAddress?.address2,
                                     [

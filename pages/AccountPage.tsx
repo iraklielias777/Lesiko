@@ -28,6 +28,7 @@ import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
 import { Address, Order, SavedAddress, User as UserType } from '../types';
 import { useTranslation } from 'react-i18next';
+import { productDisplayName } from '../lib/product-name';
 import { SEO } from '../components/seo/SEO';
 import { useFormatPrice } from '../lib/format';
 import { ProductThumb } from '../components/product/ProductThumb';
@@ -307,7 +308,7 @@ export const AccountPage = () => {
                             <ProductThumb
                               key={i}
                               product={item.product}
-                              alt={item.product.name}
+                              alt={productDisplayName(item.product, i18n.language)}
                               size={64}
                               className="inline-block h-16 w-16 rounded-full ring-2 ring-white shrink-0"
                             />
@@ -377,7 +378,7 @@ export const AccountPage = () => {
                           {order.items.map((item, idx) => (
                             <div key={idx} className="flex justify-between text-sm">
                               <span>
-                                {item.product.name}
+                                {productDisplayName(item.product, i18n.language)}
                                 {item.selectedVariant?.name ? ` (${item.selectedVariant.name})` : ''}
                                 {' '}(x{item.quantity})
                               </span>

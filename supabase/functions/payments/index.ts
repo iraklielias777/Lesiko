@@ -31,6 +31,8 @@ const FLITT_MERCHANT_ID = Deno.env.get('FLITT_MERCHANT_ID') ?? '';
 const FLITT_SECRET_KEY = Deno.env.get('FLITT_SECRET_KEY') ?? '';
 const SITE_URL_ENV = (Deno.env.get('SITE_URL') ?? '').replace(/\/+$/, '');
 const FLITT_API = 'https://pay.flitt.com/api/checkout/token';
+/** When true, Flitt paid callback books QuickShipper. Keep false until API dispatch is verified; mirror lib/fulfilment.ts. */
+const AUTO_DISPATCH_COURIER = false;
 
 const admin = createClient(SUPABASE_URL, SERVICE_ROLE_KEY, {
   auth: { persistSession: false, autoRefreshToken: false },
@@ -760,7 +762,9 @@ const applyCallback = async (
     }
     // Until email is wired up this is how the merchant learns a sale happened.
     await alert('order_paid', 'info',
-      `Order ${summary?.order_number ?? orderId} paid — ${summary?.total ?? '?'} by ${summary?.customer_email ?? 'unknown'}`,
+      AUTO_DISPATCH_COURIER
+        ? `Order ${summary?.order_number ?? orderId} paid — ${summary?.total ?? '?'} by ${summary?.customer_email ?? 'unknown'}`
+        : `Order ${summary?.order_number ?? orderId} paid — ${summary?.total ?? '?'} by ${summary?.customer_email ?? 'unknown'}. Book the courier manually in QuickShipper.`,
       { orderId, orderNumber: summary?.order_number, total: summary?.total, email: summary?.customer_email, paymentId });
     try {
       await recordPurchases(orderId);
@@ -775,16 +779,18 @@ const applyCallback = async (
         `Stock was not reduced for paid order ${summary?.order_number ?? orderId}`,
         { orderId, error: err instanceof Error ? err.message : String(err) });
     }
-    try {
-      const dispatched = await invokeDelivery('/dispatch', { orderId });
-      if (dispatched.ok === false && dispatched.error) {
-        console.error('delivery dispatch failed', dispatched);
+    if (AUTO_DISPATCH_COURIER) {
+      try {
+        const dispatched = await invokeDelivery('/dispatch', { orderId });
+        if (dispatched.ok === false && dispatched.error) {
+          console.error('delivery dispatch failed', dispatched);
+        }
+      } catch (err) {
+        console.error('delivery dispatch failed', err);
+        await alert('delivery_dispatch_failed', 'critical',
+          `Could not book a courier for paid order ${summary?.order_number ?? orderId}`,
+          { orderId, error: err instanceof Error ? err.message : String(err) });
       }
-    } catch (err) {
-      console.error('delivery dispatch failed', err);
-      await alert('delivery_dispatch_failed', 'critical',
-        `Could not book a courier for paid order ${summary?.order_number ?? orderId}`,
-        { orderId, error: err instanceof Error ? err.message : String(err) });
     }
   } else {
     await alert('payment_failed', 'info',

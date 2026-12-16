@@ -109,6 +109,9 @@ export async function seedCartAndOpenCheckout(page: Page) {
       state: { items: [item] },
       version: 0,
     }));
+    sessionStorage.removeItem('lesiko_pending_order');
+    sessionStorage.removeItem('lesiko_pending_fingerprint');
+    sessionStorage.removeItem('lesiko_pending_public_token');
   }, {
     id: 'pw-cart-1',
     product,
@@ -116,8 +119,8 @@ export async function seedCartAndOpenCheckout(page: Page) {
   });
   await page.goto('/cart');
   await waitForStorefront(page);
-  await expect(page.getByRole('button', { name: /Request this order/ })).toBeVisible();
-  await page.getByRole('button', { name: /Request this order/ }).click();
+  await expect(page.getByRole('button', { name: /Checkout|გადახდა|Request this order|შეკვეთის მოთხოვნა/ })).toBeVisible();
+  await page.getByRole('button', { name: /Checkout|გადახდა|Request this order|შეკვეთის მოთხოვნა/ }).click();
   await expect(page.getByRole('heading', { name: /Contact/ })).toBeVisible();
   await expect(page.getByText('Updating prices…')).toHaveCount(0, { timeout: 20_000 });
 }
@@ -129,14 +132,20 @@ export async function addInStockProduct(page: Page) {
   const add = page.getByRole('button', { name: /Add to Cart|დამატება/ }).first();
   await expect(add).toBeEnabled({ timeout: 25_000 });
   await add.click();
-  await expect(page.getByRole('link', { name: /Request this order|შეკვეთის მოთხოვნა/ })).toBeVisible();
+  await expect(page.getByRole('link', { name: /Checkout|გადახდა|Request this order|შეკვეთის მოთხოვნა/ })).toBeVisible();
 }
 
 export async function goToCheckout(page: Page) {
   await seedCartAndOpenCheckout(page);
 }
 
-export async function stubPaymentStack(page: Page, captured: { quotes?: unknown[] } = {}) {
+export async function stubPaymentStack(
+  page: Page,
+  captured: { quotes?: unknown[]; tokens?: unknown[] } = {},
+) {
+  if (!captured.quotes) captured.quotes = [];
+  if (!captured.tokens) captured.tokens = [];
+
   await page.addInitScript(() => {
     window.checkout = (selector) => {
       const el = document.querySelector(selector);
@@ -148,6 +157,11 @@ export async function stubPaymentStack(page: Page, captured: { quotes?: unknown[
   await page.route('**/functions/v1/payments/**', async (route) => {
     const url = route.request().url();
     if (url.includes('/create-token')) {
+      try {
+        captured.tokens?.push(JSON.parse(route.request().postData() || '{}'));
+      } catch {
+        captured.tokens?.push(route.request().postData() || '{}');
+      }
       return json(route, {
         token: 'tok_playwright',
         orderId: '00000000-0000-4000-8000-000000000001',

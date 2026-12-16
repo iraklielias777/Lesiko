@@ -2,7 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { suppressRecallSurface } from '../../lib/assistant-overlays';
+import { setDiscoverySuppressed } from '../../lib/assistant-overlays';
 import { WelcomeOfferRegisterForm } from './WelcomeOfferRegisterForm';
 
 interface Props {
@@ -26,7 +26,7 @@ export const WelcomeOfferModal: React.FC<Props> = ({ open, onDismiss, onComplete
     document.body.classList.add('lesiko-welcome-offer-open');
     window.WhisperrSales?.close?.();
     window.Recall?.close?.();
-    suppressRecallSurface(true);
+    setDiscoverySuppressed('welcome-offer', true);
 
     const timer = window.setTimeout(() => {
       dialogRef.current?.querySelector<HTMLElement>(FOCUSABLE)?.focus({
@@ -61,7 +61,7 @@ export const WelcomeOfferModal: React.FC<Props> = ({ open, onDismiss, onComplete
       document.removeEventListener('keydown', onKeyDown);
       document.body.style.overflow = oldOverflow;
       document.body.classList.remove('lesiko-welcome-offer-open');
-      suppressRecallSurface(false);
+      setDiscoverySuppressed('welcome-offer', false);
       previous?.focus();
     };
   }, [open, onDismiss]);

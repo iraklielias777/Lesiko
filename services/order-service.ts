@@ -6,7 +6,7 @@ import { resolvePrice } from '../lib/pricing';
 // order_items stores a snapshot of the name and price at purchase time; the
 // join back to products is only there to recover an image and a link target,
 // and it stays null if the product was deleted since.
-const ORDER_SELECT = '*, order_items(*, products(slug, images))';
+const ORDER_SELECT = '*, order_items(*, products(slug, images, name_ka))';
 
 const mapItem = (item: any): CartItem => ({
     id: item.id,
@@ -14,6 +14,8 @@ const mapItem = (item: any): CartItem => ({
     product: {
         id: item.product_id,
         name: item.product_name,
+        // Live catalogue name for display only; order_items.product_name stays English.
+        nameKa: item.products?.name_ka || undefined,
         slug: item.products?.slug,
         price: Number(item.price),
         images: Array.isArray(item.products?.images) ? item.products.images : [],

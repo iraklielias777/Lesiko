@@ -10,10 +10,11 @@ import { useFormatPrice } from '../lib/format';
 import { ProductThumb } from '../components/product/ProductThumb';
 import { resolvePrice } from '../lib/pricing';
 import { useAuthStore } from '../store/auth-store';
+import { productDisplayName } from '../lib/product-name';
 
 export const CartPage = () => {
   const fmt = useFormatPrice();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const { items, updateQuantity, removeItem, getSubtotal } = useCartStore();
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
@@ -57,13 +58,14 @@ export const CartPage = () => {
           <div className="lg:col-span-2 space-y-4">
             {items.map(item => {
               const displayPrice = resolvePrice(item.product, item.selectedVariant).price;
+              const name = productDisplayName(item.product, i18n.language);
 
               return (
                 <div key={item.id} className="bg-white rounded-2xl border border-gray-100 shadow-sm p-4 flex gap-4">
                   <Link to={`/product/${item.product.slug}`} className="flex-shrink-0">
                     <ProductThumb
                       product={item.product}
-                      alt={item.product.name}
+                      alt={name}
                       size={112}
                       className="w-28 h-28 rounded-xl"
                     />
@@ -73,7 +75,7 @@ export const CartPage = () => {
                     <div>
                       <h2 className="font-heading font-semibold text-gray-900 leading-tight mb-1">
                         <Link to={`/product/${item.product.slug}`} className="hover:text-brand-green transition-colors">
-                          {item.product.name}
+                          {name}
                         </Link>
                       </h2>
                       <p className="text-xs text-gray-500 uppercase tracking-wide">

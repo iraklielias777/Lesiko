@@ -13,10 +13,11 @@ import { useCartStore } from '../store/cart-store';
 import { useToastStore } from '../store/toast-store';
 import { TrackingLink } from '../components/order/TrackingLink';
 import { WhisperrEvents } from '../whisperr-events';
+import { productDisplayName } from '../lib/product-name';
 
 export const AccountOrderDetailPage = () => {
   const { orderId } = useParams<{ orderId: string }>();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const fmt = useFormatPrice();
   const { user, isAuthenticated } = useAuthStore();
   const addItem = useCartStore((s) => s.addItem);
@@ -113,7 +114,7 @@ export const AccountOrderDetailPage = () => {
                   <div key={item.id} className="flex justify-between gap-4 text-sm border-b border-gray-50 pb-3">
                     <div>
                       <p className="font-medium text-gray-900">
-                        {item.product.name}
+                        {productDisplayName(item.product, i18n.language)}
                         {item.selectedVariant?.name ? ` · ${item.selectedVariant.name}` : ''}
                       </p>
                       <p className="text-gray-500">× {item.quantity}</p>

@@ -5,8 +5,10 @@ import { ensureRecall, identifyRecall } from '../../lib/recall';
 import { registerRecallCart } from '../../lib/recall-cart';
 import { track } from '../../lib/analytics';
 import {
+  revealRecallDiscovery,
+  restoreDiscoverySuppression,
   setAssistantSurfaceOpen,
-  suppressRecallSurface,
+  setDiscoverySuppressed,
 } from '../../lib/assistant-overlays';
 
 const SALES_EVENTS = [
@@ -33,11 +35,14 @@ export const RecallWidget = () => {
       window.Recall.on('opened', () => {
         window.WhisperrSales?.close?.();
         setAssistantSurfaceOpen('sales-adviser', false);
-        suppressRecallSurface(false);
+        setDiscoverySuppressed('sales-adviser', false);
+        // Chat must be visible even if cart/welcome still hold the Set.
+        revealRecallDiscovery();
         setAssistantSurfaceOpen('recall-chat', true);
       });
       window.Recall.on('closed', () => {
         setAssistantSurfaceOpen('recall-chat', false);
+        restoreDiscoverySuppression();
       });
       return true;
     };
@@ -73,11 +78,11 @@ export const RecallWidget = () => {
         if (browserEvent === 'whisperr-sales:open') {
           window.Recall?.close?.();
           setAssistantSurfaceOpen('recall-chat', false);
-          suppressRecallSurface(true);
+          setDiscoverySuppressed('sales-adviser', true);
           setAssistantSurfaceOpen('sales-adviser', true);
         } else if (browserEvent === 'whisperr-sales:close') {
           setAssistantSurfaceOpen('sales-adviser', false);
-          suppressRecallSurface(false);
+          setDiscoverySuppressed('sales-adviser', false);
         }
       };
       window.addEventListener(browserEvent, listener);

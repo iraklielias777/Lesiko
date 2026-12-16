@@ -6,6 +6,31 @@ it has to happen. Each step is a few minutes; the whole list is one sitting.
 The store's address is `https://www.lesiko.ge` (`ORIGIN` below). The apex
 `lesiko.ge` must also be attached on Vercel so it redirects to `www`.
 
+## Current operating mode (Flitt on, courier booked by hand)
+
+1. Checkout shows QuickShipper courier quotes when configured (flat shipping
+   fallback otherwise). Shoppers pay that fee through Flitt.
+2. `CARD_PAYMENTS_HELD` is `false` in the storefront. Deploy the updated
+   `payments` edge function with the storefront that enables Flitt.
+3. `AUTO_DISPATCH_COURIER` is `false` in `payments` and `lib/fulfilment.ts`.
+   A paid Flitt callback marks the order paid, reduces stock, and creates an
+   `order_paid` alert that says to book the courier manually. It does **not**
+   call `/delivery/dispatch`.
+4. Staff open Admin → Orders, copy phone/address/courier preference into
+   QuickShipper (app or portal), then advance fulfilment status on the order.
+5. Production QuickShipper dispatch credentials and webhook setup stay a later
+   gate. Quotes may keep using the sandbox Delivery API until API booking is
+   verified.
+
+**Sandbox paid dry run before live Flitt credentials:** place one Flitt sandbox
+order (`4444555566661111`). Expect: paid alert with the manual-booking line,
+stock reduced, no QuickShipper job, no `delivery_dispatch_failed` alert. Book
+that order by hand in QuickShipper. Only then switch `FLITT_MERCHANT_ID` /
+`FLITT_SECRET_KEY` to live.
+
+To re-enable API booking later: set `AUTO_DISPATCH_COURIER` to `true` in both
+places, deploy `payments`, and confirm Admin shows **Book via API**.
+
 ## 1. Vercel
 
 1. Settings → Domains: `www.lesiko.ge` is attached. Add the apex `lesiko.ge`
@@ -112,7 +137,7 @@ test-mode purchase has been seen end to end on the dashboard.
 | Supabase → same | `RECALL_IDENTITY_SECRET` | Recall identity secret (`ris_…`) | signs the chat token for signed-in shoppers; never Vercel |
 | Admin → Settings | Dispatch origin | street, city, lat, lng, phone | pickup for `GET /v1/order/fees` and `POST /v1/order` |
 
-Ask QuickShipper to enable Delivery API on the merchant and **allowlist Supabase Edge egress IPs**. After secrets are set, an admin can `POST /functions/v1/delivery/setup-webhook` once (or run a dispatch from a paid test order). Keep quotes on sandbox URLs until a test paid order creates a Draft then ReadyForPickup job.
+Ask QuickShipper to enable Delivery API on the merchant and **allowlist Supabase Edge egress IPs** when you turn on API booking. Quotes can stay on sandbox while staff book paid orders by hand. After secrets are set for automatic dispatch, an admin can `POST /functions/v1/delivery/setup-webhook` once (or use Admin **Book via API** on a paid test order). Do not enable `AUTO_DISPATCH_COURIER` until a test paid order creates a Draft then ReadyForPickup job.
 
 The storefront CSP in `vercel.json` must stay free of QuickShipper script/style hosts — quotes, dispatch and webhooks are server-side only.
 
