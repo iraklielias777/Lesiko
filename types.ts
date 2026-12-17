@@ -133,6 +133,7 @@ export interface User {
   email: string;
   firstName: string;
   lastName: string;
+  phone?: string;
   skinType?: 'normal' | 'oily' | 'dry' | 'combination' | 'sensitive';
   role?: 'customer' | 'admin';
   createdAt?: string;

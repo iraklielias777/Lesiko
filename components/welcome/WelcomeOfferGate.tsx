@@ -70,13 +70,13 @@ export const WelcomeOfferGate = () => {
     if (!welcomeOfferMayShow()) return;
 
     const startedAt = Date.now();
-    const timer = window.setTimeout(show, 8000);
+    const timer = window.setTimeout(show, 5000);
     const onScroll = () => {
       const scrollable = document.documentElement.scrollHeight - window.innerHeight;
       if (
-        Date.now() - startedAt >= 2500
+        Date.now() - startedAt >= 1500
         && scrollable > 0
-        && window.scrollY / scrollable >= 0.35
+        && window.scrollY / scrollable >= 0.2
       ) {
         window.clearTimeout(timer);
         window.removeEventListener('scroll', onScroll);

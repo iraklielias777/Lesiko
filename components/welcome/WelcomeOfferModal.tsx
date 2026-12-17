@@ -69,7 +69,7 @@ export const WelcomeOfferModal: React.FC<Props> = ({ open, onDismiss, onComplete
   if (!open || typeof document === 'undefined') return null;
 
   return createPortal(
-    <div className="fixed inset-0 z-[160] flex items-end justify-center sm:items-center sm:p-6">
+    <div className="fixed inset-0 z-[160] flex items-end justify-center sm:items-center sm:p-4">
       <button
         type="button"
         className="absolute inset-0 cursor-default bg-brand-dark/55 backdrop-blur-[2px] motion-safe:animate-fade-in"
@@ -84,46 +84,36 @@ export const WelcomeOfferModal: React.FC<Props> = ({ open, onDismiss, onComplete
         aria-modal="true"
         aria-labelledby="welcome-offer-title"
         aria-describedby="welcome-offer-description"
-        className="relative grid max-h-[calc(100dvh-0.75rem)] w-full grid-rows-[7.5rem_minmax(0,1fr)] overflow-hidden rounded-t-2xl bg-[#FBFCF8] shadow-[0_28px_80px_rgba(20,24,15,0.30)] motion-safe:animate-scale-in sm:max-h-[min(94dvh,44rem)] sm:max-w-[920px] sm:grid-cols-[minmax(0,0.88fr)_minmax(0,1.12fr)] sm:grid-rows-1 sm:rounded-2xl"
+        className="relative flex max-h-[min(100dvh,100svh)] w-full flex-col overflow-hidden rounded-t-2xl bg-white shadow-[0_28px_80px_rgba(20,24,15,0.30)] motion-safe:animate-scale-in sm:max-h-[min(92dvh,36rem)] sm:max-w-[26rem] sm:rounded-2xl"
       >
-        <div className="relative min-h-0 overflow-hidden bg-[#E8E9E3]">
-          <img
-            src="/og-still-life.jpg"
-            alt=""
-            className="absolute inset-0 h-full w-full object-cover object-[50%_58%]"
-          />
-          <div className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-brand-dark/65 to-transparent sm:h-44" />
-          <div className="absolute bottom-3 left-5 text-white sm:bottom-8 sm:left-8">
-            <p className="font-heading text-5xl font-bold leading-none tracking-[-0.04em] sm:text-7xl">10%</p>
-            <p className="mt-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-white/90 sm:text-xs">
-              {t('welcomeOffer.firstPurchase')}
-            </p>
-          </div>
-        </div>
-
-        <div className="flex min-h-0 flex-col overflow-y-auto overscroll-contain px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-4 sm:justify-center sm:px-10 sm:py-10">
+        <div className="relative shrink-0 overflow-hidden bg-brand-dark px-5 pb-4 pt-5 text-white sm:px-7 sm:pb-5 sm:pt-6">
           <button
             type="button"
             onClick={onDismiss}
-            className="sticky top-0 z-20 -mb-10 ml-auto flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/90 text-brand-dark shadow-[0_4px_18px_rgba(0,0,0,0.12)] transition-colors hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-green focus-visible:ring-offset-2"
+            className="absolute right-3 top-3 z-20 flex h-9 w-9 items-center justify-center rounded-full bg-white/15 text-white transition-colors hover:bg-white/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-green focus-visible:ring-offset-2 focus-visible:ring-offset-brand-dark"
             aria-label={t('welcomeOffer.close')}
           >
-            <X className="h-5 w-5" />
+            <X className="h-4 w-4" />
           </button>
-          <div className="flex flex-col gap-6 pr-12">
-            <div className="flex flex-col gap-3">
-              <h2
-                id="welcome-offer-title"
-                className="max-w-md font-heading text-[1.7rem] font-bold leading-[1.08] tracking-[-0.035em] text-brand-dark sm:text-[2.25rem] sm:leading-[1.06]"
-              >
-                {t('welcomeOffer.title')}
-              </h2>
-              <p id="welcome-offer-description" className="max-w-md text-sm leading-5 text-[#5B6252] sm:text-base sm:leading-6">
-                {t('welcomeOffer.description')}
-              </p>
-            </div>
-            <WelcomeOfferRegisterForm onComplete={onComplete} />
-          </div>
+          <p className="font-heading text-[2.75rem] font-bold leading-none tracking-[-0.04em] text-brand-green sm:text-5xl">
+            10%
+          </p>
+          <p className="mt-1.5 text-[11px] font-semibold uppercase tracking-[0.16em] text-white/75">
+            {t('welcomeOffer.firstPurchase')}
+          </p>
+          <h2
+            id="welcome-offer-title"
+            className="mt-3 max-w-[18rem] font-heading text-[1.45rem] font-bold leading-[1.12] tracking-[-0.03em] sm:text-[1.65rem]"
+          >
+            {t('welcomeOffer.title')}
+          </h2>
+          <p id="welcome-offer-description" className="mt-2 max-w-[22rem] text-sm leading-5 text-white/80">
+            {t('welcomeOffer.description')}
+          </p>
+        </div>
+
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-4 sm:px-7 sm:pb-7 sm:pt-5">
+          <WelcomeOfferRegisterForm onComplete={onComplete} />
         </div>
       </div>
     </div>,

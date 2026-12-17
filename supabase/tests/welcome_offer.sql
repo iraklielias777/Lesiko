@@ -23,13 +23,32 @@ begin
     (
       '00000000-0000-0000-0000-000000000000', v_user_id,
       'authenticated', 'authenticated', 'welcome-test@example.com', '',
-      now(), '{}', '{}', now(), now(), '', '', '', ''
+      now(), '{}',
+      jsonb_build_object(
+        'marketingEmailOptInAt', now()::text,
+        'marketingSmsOptInAt', now()::text,
+        'phone', '+995555000111'
+      ),
+      now(), now(), '', '', '', ''
     ),
     (
       '00000000-0000-0000-0000-000000000000', v_legacy_user_id,
       'authenticated', 'authenticated', 'welcome-legacy@example.com', '',
-      now(), '{}', '{}', now(), now(), '', '', '', ''
+      now(), '{}',
+      jsonb_build_object(
+        'marketingEmailOptInAt', now()::text,
+        'marketingSmsOptInAt', now()::text,
+        'phone', '+995555000222'
+      ),
+      now(), now(), '', '', '', ''
     );
+
+  update public.profiles
+     set phone = '+995555000111'
+   where id = v_user_id;
+  update public.profiles
+     set phone = '+995555000222'
+   where id = v_legacy_user_id;
 
   insert into public.orders (
     id, order_number, user_id, customer_email, subtotal, shipping, tax, total
@@ -54,6 +73,15 @@ begin
   if v_price.discount_amount <> 0 then
     raise exception 'guest order received a welcome discount';
   end if;
+
+  -- Without marketing consent + phone, an authenticated order must not discount.
+  update public.profiles set phone = '' where id = v_user_id;
+  select * into v_price
+  from public.price_order_with_welcome_offer(v_third_order, 100, 15, 0.08);
+  if v_price.discount_amount <> 0 then
+    raise exception 'order without phone still received a welcome discount';
+  end if;
+  update public.profiles set phone = '+995555000111' where id = v_user_id;
 
   select * into v_price
   from public.price_order_with_welcome_offer(v_first_order, 123.45, 15, 0.08);

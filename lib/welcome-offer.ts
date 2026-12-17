@@ -1,4 +1,5 @@
-const VERSION = '1';
+/** Bumped when the offer dialog’s consent/UX contract changes so snoozed guests see it again. */
+const VERSION = '2';
 const DISMISSED_KEY = 'lesiko-welcome-offer-dismissed';
 const SESSION_KEY = 'lesiko-welcome-offer-seen';
 const SNOOZE_MS = 7 * 24 * 60 * 60 * 1000;

@@ -8,6 +8,7 @@ const mapProfile = (authUser: { id: string; email?: string | null }, profile: an
   email: authUser.email || '',
   firstName: profile?.first_name || 'User',
   lastName: profile?.last_name || '',
+  phone: profile?.phone || undefined,
   skinType: profile?.skin_type,
   role: (profile?.role as User['role']) || 'customer',
   createdAt: profile?.created_at || undefined,
@@ -24,9 +25,16 @@ const fetchProfile = async (userId: string) => {
   return data;
 };
 
-/** The server records the opt-in and reports it to Whisperr once per account. */
-const reportMarketingConsent = async (source: 'signup' | 'checkout', userId: string, accessToken?: string) => {
-  if (!SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY) return;
+type MarketingConsentSource = 'signup' | 'checkout';
+
+/** The server records the opt-in and reports it to Whisperr once per channel. */
+const reportMarketingConsent = async (
+  source: MarketingConsentSource,
+  userId: string,
+  channels: Array<'email' | 'sms'>,
+  accessToken?: string,
+) => {
+  if (!SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY || channels.length === 0) return;
   try {
     await fetch(`${SUPABASE_URL}/functions/v1/analytics/marketing-consent`, {
       method: 'POST',
@@ -35,9 +43,16 @@ const reportMarketingConsent = async (source: 'signup' | 'checkout', userId: str
         apikey: SUPABASE_PUBLISHABLE_KEY,
         Authorization: `Bearer ${accessToken || SUPABASE_PUBLISHABLE_KEY}`,
       },
-      body: JSON.stringify({ source, userId }),
+      body: JSON.stringify({ source, userId, channels }),
     });
   } catch { /* analytics must never break the app */ }
+};
+
+export type RegisterInput = Partial<User> & {
+  password: string;
+  phone?: string;
+  marketingEmailOptIn?: boolean;
+  marketingSmsOptIn?: boolean;
 };
 
 export const AuthService = {
@@ -52,9 +67,11 @@ export const AuthService = {
   },
 
   register: async (
-    data: Partial<User> & { password: string; marketingEmailOptIn?: boolean },
+    data: RegisterInput,
   ): Promise<{ user: User; hasSession: boolean; isNewAccount: boolean }> => {
     if (!supabase) throw new Error('Supabase is not configured');
+    const now = new Date().toISOString();
+    const phone = data.phone?.trim() || '';
     const { data: authData, error: authError } = await supabase.auth.signUp({
       email: data.email!,
       password: data.password,
@@ -63,7 +80,9 @@ export const AuthService = {
           firstName: data.firstName,
           lastName: data.lastName,
           skinType: data.skinType,
-          ...(data.marketingEmailOptIn ? { marketingEmailOptInAt: new Date().toISOString() } : {}),
+          ...(phone ? { phone } : {}),
+          ...(data.marketingEmailOptIn ? { marketingEmailOptInAt: now } : {}),
+          ...(data.marketingSmsOptIn ? { marketingSmsOptInAt: now } : {}),
         },
       },
     });
@@ -71,8 +90,13 @@ export const AuthService = {
     if (authError) throw authError;
     if (!authData.user) throw new Error('Signup failed');
     const isNewAccount = (authData.user.identities?.length ?? 1) > 0;
-    if (data.marketingEmailOptIn && isNewAccount) {
-      void reportMarketingConsent('signup', authData.user.id, authData.session?.access_token);
+    if (isNewAccount) {
+      const channels: Array<'email' | 'sms'> = [];
+      if (data.marketingEmailOptIn) channels.push('email');
+      if (data.marketingSmsOptIn) channels.push('sms');
+      if (channels.length) {
+        void reportMarketingConsent('signup', authData.user.id, channels, authData.session?.access_token);
+      }
     }
 
     const profile = await fetchProfile(authData.user.id);
@@ -81,6 +105,7 @@ export const AuthService = {
         first_name: data.firstName,
         last_name: data.lastName,
         skin_type: data.skinType,
+        phone,
         role: 'customer',
       }),
       hasSession: !!authData.session,
@@ -112,6 +137,7 @@ export const AuthService = {
         first_name: updates.firstName,
         last_name: updates.lastName,
         skin_type: updates.skinType,
+        ...(updates.phone !== undefined ? { phone: updates.phone } : {}),
       })
       .eq('id', userId);
 
@@ -126,13 +152,12 @@ export const AuthService = {
     await supabase.auth.signOut();
   },
 
-  /** The signed-in shopper ticked the marketing email box (kept in their auth metadata). */
-  /** A signed-in shopper ticked the marketing box at checkout. */
+  /** A signed-in shopper ticked the marketing email box at checkout. */
   recordMarketingOptIn: async (): Promise<void> => {
     if (!supabase) return;
     const { data: { session } } = await supabase.auth.getSession();
     if (!session?.user || session.user.user_metadata?.marketingEmailOptInAt) return;
-    await reportMarketingConsent('checkout', session.user.id, session.access_token);
+    await reportMarketingConsent('checkout', session.user.id, ['email'], session.access_token);
   },
 
   getCurrentUser: async (): Promise<User | null> => {

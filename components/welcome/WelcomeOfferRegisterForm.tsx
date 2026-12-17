@@ -23,6 +23,7 @@ export const WelcomeOfferRegisterForm: React.FC<Props> = ({ onComplete }) => {
   const whisperr = useWhisperr();
   const [firstName, setFirstName] = useState('');
   const [email, setEmail] = useState('');
+  const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -43,6 +44,10 @@ export const WelcomeOfferRegisterForm: React.FC<Props> = ({ onComplete }) => {
       setError(t('auth.passwordTooShort'));
       return;
     }
+    if (!phone.trim()) {
+      setError(t('welcomeOffer.phoneRequired'));
+      return;
+    }
     if (!marketingOptIn) {
       setError(t('welcomeOffer.marketingRequired'));
       return;
@@ -53,14 +58,16 @@ export const WelcomeOfferRegisterForm: React.FC<Props> = ({ onComplete }) => {
         firstName: firstName.trim(),
         lastName: '',
         email: email.trim(),
+        phone: phone.trim(),
         password,
-        marketingEmailOptIn: marketingOptIn,
+        marketingEmailOptIn: true,
+        marketingSmsOptIn: true,
       });
       if (result.isNewAccount) {
         identifyShopper(whisperr, result.user.id, {
           email: result.user.email || email.trim(),
           firstName: firstName.trim(),
-          emailOptedIn: marketingOptIn,
+          emailOptedIn: true,
         });
       }
       if (result.hasSession) {
@@ -89,17 +96,17 @@ export const WelcomeOfferRegisterForm: React.FC<Props> = ({ onComplete }) => {
 
   if (success) {
     return (
-      <div className="flex flex-col justify-center gap-6 py-4" aria-live="polite">
+      <div className="flex flex-col justify-center gap-5 py-2" aria-live="polite">
         <div className="flex h-11 w-11 items-center justify-center rounded-full bg-brand-green text-brand-dark">
           <Check className="h-5 w-5" strokeWidth={2.5} />
         </div>
-        <div className="flex flex-col gap-3">
-          <h3 className="font-heading text-2xl font-bold tracking-[-0.025em] text-brand-dark">
+        <div className="flex flex-col gap-2">
+          <h3 className="font-heading text-xl font-bold tracking-[-0.025em] text-brand-dark sm:text-2xl">
             {success === 'signed-in'
               ? t('welcomeOffer.successTitle')
               : t('auth.checkEmailTitle')}
           </h3>
-          <p className="max-w-sm text-sm leading-6 text-[#5B6252]">
+          <p className="text-sm leading-6 text-[#5B6252]">
             {success === 'signed-in'
               ? t('welcomeOffer.successBody')
               : t('auth.checkEmailBody', { email })}
@@ -121,7 +128,7 @@ export const WelcomeOfferRegisterForm: React.FC<Props> = ({ onComplete }) => {
     <form
       onSubmit={submit}
       onFocus={noteStarted}
-      className="flex flex-col gap-4 [&_label]:mb-1.5"
+      className="flex flex-col gap-3.5 [&_label]:mb-1.5"
     >
       {error && (
         <div role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm leading-5 text-red-700">
@@ -146,6 +153,15 @@ export const WelcomeOfferRegisterForm: React.FC<Props> = ({ onComplete }) => {
         className="h-11 rounded-xl"
       />
       <Input
+        label={t('checkout.phone')}
+        type="tel"
+        value={phone}
+        onChange={event => setPhone(event.target.value)}
+        autoComplete="tel"
+        required
+        className="h-11 rounded-xl"
+      />
+      <Input
         label={t('auth.password')}
         type="password"
         value={password}
@@ -155,19 +171,17 @@ export const WelcomeOfferRegisterForm: React.FC<Props> = ({ onComplete }) => {
         required
         className="h-11 rounded-xl"
       />
-      <div className="flex flex-col gap-2">
-        <label className="flex items-start gap-2.5 text-xs leading-5 text-[#5B6252]">
-          <input
-            type="checkbox"
-            name="marketingEmailOptIn"
-            className="mt-0.5 h-4 w-4 shrink-0 rounded border-gray-300 text-brand-green focus:ring-brand-green"
-            checked={marketingOptIn}
-            required
-            onChange={event => setMarketingOptIn(event.target.checked)}
-          />
-          <span>{t('welcomeOffer.marketingOptIn')}</span>
-        </label>
-        <p className="text-[11px] leading-4 text-[#6C7364]">
+      <label className="flex items-start gap-2.5 rounded-xl bg-[#F4F6EF] px-3.5 py-3 text-xs leading-5 text-[#5B6252]">
+        <input
+          type="checkbox"
+          name="marketingOptIn"
+          className="mt-0.5 h-4 w-4 shrink-0 rounded border-gray-300 text-brand-green focus:ring-brand-green"
+          checked={marketingOptIn}
+          onChange={event => setMarketingOptIn(event.target.checked)}
+        />
+        <span>{t('welcomeOffer.marketingOptIn')}</span>
+      </label>
+      <p className="text-[11px] leading-4 text-[#6C7364]">
         <Trans
           i18nKey="welcomeOffer.legal"
           components={{
@@ -175,8 +189,7 @@ export const WelcomeOfferRegisterForm: React.FC<Props> = ({ onComplete }) => {
             privacy: <Link to="/privacy" className="underline decoration-[#A8B09A] underline-offset-2 hover:text-brand-dark" />,
           }}
         />
-        </p>
-      </div>
+      </p>
       <Button
         type="submit"
         isLoading={loading}

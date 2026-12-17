@@ -12,6 +12,7 @@ import { usePageSeo } from '../lib/use-seo';
 import { WhisperrEvents } from '../whisperr-events';
 import { useWhisperr } from '@whisperr/react';
 import { identifyShopper } from '../lib/whisperr-identity';
+import { completeWelcomeOffer } from '../lib/welcome-offer';
 
 export const RegisterPage = () => {
   const { t } = useTranslation();
@@ -23,13 +24,14 @@ export const RegisterPage = () => {
     firstName: '',
     lastName: '',
     email: '',
+    phone: '',
     password: '',
     confirmPassword: '',
   });
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
   const [needsConfirm, setNeedsConfirm] = useState(false);
-  const [marketingOptIn, setMarketingOptIn] = useState(false);
+  const [claimWelcomeOffer, setClaimWelcomeOffer] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -37,24 +39,35 @@ export const RegisterPage = () => {
       setError(t('auth.passwordsDontMatch'));
       return;
     }
+    if (formData.password.length < 8) {
+      setError(t('auth.passwordTooShort'));
+      return;
+    }
+    if (claimWelcomeOffer && !formData.phone.trim()) {
+      setError(t('auth.phoneRequiredForOffer'));
+      return;
+    }
 
     setIsLoading(true);
     setError('');
 
     try {
+      const wantOffer = claimWelcomeOffer;
       const { user, hasSession, isNewAccount } = await AuthService.register({
         firstName: formData.firstName,
         lastName: formData.lastName,
         email: formData.email,
+        phone: formData.phone.trim() || undefined,
         password: formData.password,
-        marketingEmailOptIn: marketingOptIn,
+        marketingEmailOptIn: wantOffer,
+        marketingSmsOptIn: wantOffer,
       });
       if (isNewAccount) {
         identifyShopper(whisperr, user.id, {
           email: user.email || formData.email,
           firstName: formData.firstName,
           lastName: formData.lastName,
-          emailOptedIn: marketingOptIn,
+          emailOptedIn: wantOffer,
         });
       }
       if (!hasSession) {
@@ -62,6 +75,7 @@ export const RegisterPage = () => {
           confirmationRequired: true,
           registrationOutcome: 'awaiting_email_confirmation',
         });
+        if (wantOffer) completeWelcomeOffer();
         setNeedsConfirm(true);
         return;
       }
@@ -71,6 +85,7 @@ export const RegisterPage = () => {
         skinType: user.skinType ?? null,
         signupMethod: 'register_page',
       });
+      if (wantOffer) completeWelcomeOffer();
       navigate('/account');
     } catch (err: any) {
       setError(err.message || t('auth.registerFailed'));
@@ -150,11 +165,21 @@ export const RegisterPage = () => {
               />
 
               <Input
+                label={t('checkout.phone')}
+                type="tel"
+                value={formData.phone}
+                onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
+                required={claimWelcomeOffer}
+                autoComplete="tel"
+              />
+
+              <Input
                 label={t('auth.password')}
                 type="password"
                 value={formData.password}
                 onChange={(e) => setFormData({ ...formData, password: e.target.value })}
                 required
+                minLength={8}
               />
 
               <Input
@@ -165,19 +190,22 @@ export const RegisterPage = () => {
                 required
               />
 
-              <label className="flex items-start gap-2 text-sm leading-snug text-gray-600 cursor-pointer">
-                <input
-                  type="checkbox"
-                  name="marketingEmailOptIn"
-                  className="mt-0.5 h-4 w-4 shrink-0 rounded border-gray-300 text-brand-green focus:ring-brand-green"
-                  checked={marketingOptIn}
-                  onChange={(e) => setMarketingOptIn(e.target.checked)}
-                />
-                <span>{t('auth.marketingEmailOptIn')}</span>
-              </label>
+              <div className="space-y-2 rounded-md border border-gray-100 bg-gray-50 p-4">
+                <label className="flex items-start gap-2 text-sm leading-snug text-gray-800 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    name="claimWelcomeOffer"
+                    className="mt-0.5 h-4 w-4 shrink-0 rounded border-gray-300 text-brand-green focus:ring-brand-green"
+                    checked={claimWelcomeOffer}
+                    onChange={(e) => setClaimWelcomeOffer(e.target.checked)}
+                  />
+                  <span>{t('auth.welcomeOfferClaim')}</span>
+                </label>
+                <p className="text-xs text-gray-500 pl-6">{t('auth.welcomeOfferHint')}</p>
+              </div>
 
               <Button type="submit" className="w-full h-12 mt-4" isLoading={isLoading}>
-                {t('auth.createAccount')}
+                {claimWelcomeOffer ? t('welcomeOffer.createAccount') : t('auth.createAccount')}
               </Button>
             </form>
           )}

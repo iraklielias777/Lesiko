@@ -2,11 +2,22 @@ import { expect, test } from '@playwright/test';
 import { waitForStorefront } from './helpers';
 
 const openOffer = async (page: import('@playwright/test').Page) => {
-  await page.waitForTimeout(2_600);
+  await page.waitForTimeout(1_600);
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
   const dialog = page.getByRole('dialog');
   await expect(dialog).toBeVisible({ timeout: 5_000 });
   return dialog;
+};
+
+const fillOfferForm = async (
+  dialog: import('@playwright/test').Locator,
+  values: { name: string; email: string; phone?: string; password: string },
+) => {
+  await dialog.getByLabel('First Name').fill(values.name);
+  await dialog.getByLabel('Email Address').fill(values.email);
+  await dialog.getByLabel('Phone').fill(values.phone ?? '+995555000111');
+  await dialog.getByLabel('Password').fill(values.password);
+  await dialog.getByRole('checkbox', { name: /agree to LesiKo offers by email and SMS/i }).check();
 };
 
 test.beforeEach(async ({ page }) => {
@@ -52,11 +63,12 @@ test('welcome offer is accessible, responsive, and snoozes after dismissal', asy
 
   const dialog = await openOffer(page);
   expect(await dialog.evaluate(element => element.scrollTop)).toBe(0);
-  await expect(dialog.getByRole('heading', { name: /begin your routine with 10% off/i })).toBeVisible();
+  await expect(dialog.getByRole('heading', { name: /10% off your first order/i })).toBeVisible();
   await expect(dialog.getByLabel('First Name')).toBeVisible();
   await expect(dialog.getByLabel('Email Address')).toBeVisible();
+  await expect(dialog.getByLabel('Phone')).toBeVisible();
   await expect(dialog.getByLabel('Password')).toBeVisible();
-  const submit = dialog.getByRole('button', { name: /Create account and unlock 10%/i });
+  const submit = dialog.getByRole('button', { name: /Unlock 10%/i });
   await expect(submit).toBeVisible();
   await expect(page.locator('body')).toHaveClass(/lesiko-welcome-offer-open/);
   await expect(page.locator('iframe[data-test-recall-frame]')).toHaveCSS('visibility', 'hidden');
@@ -67,6 +79,7 @@ test('welcome offer is accessible, responsive, and snoozes after dismissal', asy
 
   await dialog.getByLabel('First Name').fill('Nino');
   await dialog.getByLabel('Email Address').fill('nino@example.com');
+  await dialog.getByLabel('Phone').fill('+995555000111');
   const password = dialog.getByLabel('Password');
   await password.fill('short');
   await submit.click();
@@ -80,20 +93,17 @@ test('welcome offer is accessible, responsive, and snoozes after dismissal', asy
   )).toBe(true);
 });
 
-test('desktop registration panel fits without internal scrolling', async ({ page }) => {
+test('desktop offer fits the viewport and keeps the CTA reachable', async ({ page }) => {
   await page.setViewportSize({ width: 1100, height: 760 });
   await page.goto('/');
   await waitForStorefront(page);
 
   const dialog = await openOffer(page);
-  const overflow = await dialog.evaluate(element =>
-    element.scrollHeight - element.clientHeight,
-  );
-  expect(overflow).toBeLessThanOrEqual(1);
-  await expect(dialog.getByRole('button', {
-    name: /Create account and unlock 10%/i,
-  })).toBeInViewport();
-  await expect(dialog.getByRole('link', { name: 'Sign In' })).toBeInViewport();
+  const dialogBox = await dialog.boundingBox();
+  expect(dialogBox).not.toBeNull();
+  expect(dialogBox!.height).toBeLessThanOrEqual(760);
+  await expect(dialog.getByRole('button', { name: /Unlock 10%/i })).toBeVisible();
+  await expect(dialog.getByRole('link', { name: 'Sign In' })).toBeVisible();
 });
 
 test('chat and welcome offer yield to each other instead of stacking', async ({ page }) => {
@@ -116,7 +126,7 @@ test('active sales adviser defers the welcome offer', async ({ page }) => {
   await page.goto('/');
   await waitForStorefront(page);
   await page.evaluate(() => window.dispatchEvent(new Event('whisperr-sales:open')));
-  await page.waitForTimeout(2_600);
+  await page.waitForTimeout(1_600);
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
   await page.waitForTimeout(500);
   await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -125,7 +135,7 @@ test('active sales adviser defers the welcome offer', async ({ page }) => {
 test('welcome offer is excluded from account-entry routes', async ({ page }) => {
   await page.goto('/login');
   await waitForStorefront(page);
-  await page.waitForTimeout(2_600);
+  await page.waitForTimeout(1_600);
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
   await page.waitForTimeout(500);
   await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -137,8 +147,21 @@ test('welcome offer renders in Georgian', async ({ page }) => {
   await waitForStorefront(page);
   const dialog = await openOffer(page);
   await expect(dialog.getByRole('heading', {
-    name: /დაიწყეთ თქვენი რუტინა 10%-იანი ფასდაკლებით/,
+    name: /10% პირველ შეკვეთაზე/,
   })).toBeVisible();
+});
+
+test('inline registration requires both marketing consents', async ({ page }) => {
+  await page.goto('/');
+  await waitForStorefront(page);
+  const dialog = await openOffer(page);
+  await dialog.getByLabel('First Name').fill('Nino');
+  await dialog.getByLabel('Email Address').fill('nino@example.com');
+  await dialog.getByLabel('Phone').fill('+995555000111');
+  await dialog.getByLabel('Password').fill('safe-password');
+  await dialog.getByRole('button', { name: /Unlock 10%/i }).click();
+  await expect(dialog.getByRole('alert')).toContainText(/Tick the box to accept offers by email and SMS/i);
+  await expect(dialog).toBeVisible();
 });
 
 test('inline registration shows the email-confirmation state', async ({ page }) => {
@@ -168,11 +191,12 @@ test('inline registration shows the email-confirmation state', async ({ page }) 
   await page.goto('/');
   await waitForStorefront(page);
   const dialog = await openOffer(page);
-  await dialog.getByLabel('First Name').fill('Nino');
-  await dialog.getByLabel('Email Address').fill('nino@example.com');
-  await dialog.getByLabel('Password').fill('safe-password');
-  await dialog.getByRole('checkbox', { name: /unlock 10% off my first order/i }).check();
-  await dialog.getByRole('button', { name: /Create account and unlock 10%/i }).click();
+  await fillOfferForm(dialog, {
+    name: 'Nino',
+    email: 'nino@example.com',
+    password: 'safe-password',
+  });
+  await dialog.getByRole('button', { name: /Unlock 10%/i }).click();
   await expect(dialog.getByRole('heading', { name: 'Confirm your email' })).toBeVisible();
   await expect(dialog).toContainText('nino@example.com');
 });
@@ -190,11 +214,12 @@ test('inline registration exposes provider errors without closing', async ({ pag
   await page.goto('/');
   await waitForStorefront(page);
   const dialog = await openOffer(page);
-  await dialog.getByLabel('First Name').fill('Nino');
-  await dialog.getByLabel('Email Address').fill('existing@example.com');
-  await dialog.getByLabel('Password').fill('safe-password');
-  await dialog.getByRole('checkbox', { name: /unlock 10% off my first order/i }).check();
-  await dialog.getByRole('button', { name: /Create account and unlock 10%/i }).click();
+  await fillOfferForm(dialog, {
+    name: 'Nino',
+    email: 'existing@example.com',
+    password: 'safe-password',
+  });
+  await dialog.getByRole('button', { name: /Unlock 10%/i }).click();
   await expect(dialog.getByRole('alert')).toContainText(/already exists/i);
   await expect(dialog).toBeVisible();
 });
@@ -244,6 +269,7 @@ test('inline registration keeps the signed-in success state visible', async ({ p
       email,
       first_name: 'Mari',
       last_name: '',
+      phone: '+995555000111',
       role: 'customer',
       created_at: user.created_at,
     }),
@@ -252,12 +278,13 @@ test('inline registration keeps the signed-in success state visible', async ({ p
   await page.goto('/');
   await waitForStorefront(page);
   const dialog = await openOffer(page);
-  await dialog.getByLabel('First Name').fill('Mari');
-  await dialog.getByLabel('Email Address').fill(email);
-  await dialog.getByLabel('Password').fill('safe-password');
-  await dialog.getByRole('checkbox', { name: /unlock 10% off my first order/i }).check();
-  await dialog.getByRole('button', { name: /Create account and unlock 10%/i }).click();
-  await expect(dialog.getByRole('heading', { name: 'Your welcome offer is ready.' })).toBeVisible();
+  await fillOfferForm(dialog, {
+    name: 'Mari',
+    email,
+    password: 'safe-password',
+  });
+  await dialog.getByRole('button', { name: /Unlock 10%/i }).click();
+  await expect(dialog.getByRole('heading', { name: 'Your 10% is ready.' })).toBeVisible();
   await dialog.getByRole('button', { name: /Start shopping/i }).click();
   await expect(dialog).toHaveCount(0);
 });

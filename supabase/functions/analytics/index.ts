@@ -1,7 +1,7 @@
 // Anonymous storefront counts. The browser posts a small batch; this function
 // writes daily totals only. Purchases are recorded by the payments function.
 // /guest returns the store's stable customer id for a guest's checkout email.
-// /marketing-consent reports an account holder's recorded email opt-in to Whisperr.
+// /marketing-consent reports an account holder's email/SMS opt-ins to Whisperr.
 // /cart/save keeps a copy of a browser cart; /cart/restore reads it back for a
 // reminder's restore link.
 // Deploy with verify_jwt disabled.
@@ -35,14 +35,21 @@ const trackCustomer = createOrderWhisperrTracker({
   waitUntil: (task) => EdgeRuntime.waitUntil(task),
 });
 
-const reportEmailOptIn = (customerId: string, source: 'signup' | 'checkout') =>
+const reportChannelOptIn = (
+  customerId: string,
+  channel: 'email' | 'sms',
+  source: 'signup' | 'checkout',
+) =>
   trackCustomer(customerId, (events) => events.marketingConsentChanged({
-    channel: 'email',
+    channel,
     status: 'subscribed',
     source,
     legalBasis: 'consent',
     optInLevel: 'single_opt_in',
   }));
+
+const reportEmailOptIn = (customerId: string, source: 'signup' | 'checkout') =>
+  reportChannelOptIn(customerId, 'email', source);
 
 const hits = new Map<string, number[]>();
 const allow = (ip: string) => {
@@ -93,11 +100,11 @@ const guestId = async (body: Record<string, unknown> | null): Promise<Response> 
 const UUID = /^[0-9a-f-]{36}$/i;
 
 /**
- * An account holder ticked the marketing box: at sign-up (stored in the sign-up
+ * An account holder ticked marketing boxes: at sign-up (stored in sign-up
  * metadata, possibly before any session exists) or at checkout while signed in
- * (recorded here). Each account's opt-in is reported to Whisperr once. Without a
- * session this only reports an opt-in the account already carries; it never
- * records one.
+ * (email recorded here). Each channel is reported to Whisperr once. Without a
+ * session this only reports opt-ins the account already carries; it never
+ * invents one for a channel that is not already stamped.
  */
 const marketingConsent = async (req: Request, body: Record<string, unknown> | null): Promise<Response> => {
   const token = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '').trim();
@@ -108,20 +115,56 @@ const marketingConsent = async (req: Request, body: Record<string, unknown> | nu
   const user = data?.user;
   if (error || !user) return done(404);
 
-  const userMetadata = user.user_metadata ?? {};
-  const appMetadata = user.app_metadata ?? {};
-  let optedInAt = typeof userMetadata.marketingEmailOptInAt === 'string' ? userMetadata.marketingEmailOptInAt : '';
-  if (!optedInAt && session.user) {
-    optedInAt = new Date().toISOString();
-    await admin.auth.admin.updateUserById(userId, { user_metadata: { ...userMetadata, marketingEmailOptInAt: optedInAt } });
-  }
-  if (!optedInAt || appMetadata.marketingConsentReportedAt) return done();
+  const requested = Array.isArray(body?.channels)
+    ? body.channels.filter((c): c is 'email' | 'sms' => c === 'email' || c === 'sms')
+    : [];
+  const source = body?.source === 'checkout' ? 'checkout' : 'signup';
+  const userMetadata = { ...(user.user_metadata ?? {}) };
+  const appMetadata = { ...(user.app_metadata ?? {}) };
+  const now = new Date().toISOString();
+  let metaChanged = false;
 
-  const { error: markError } = await admin.auth.admin.updateUserById(userId, {
-    app_metadata: { ...appMetadata, marketingConsentReportedAt: new Date().toISOString() },
-  });
+  const wantEmail = requested.includes('email') || requested.length === 0;
+  const wantSms = requested.includes('sms');
+
+  if (wantEmail) {
+    let emailAt = typeof userMetadata.marketingEmailOptInAt === 'string' ? userMetadata.marketingEmailOptInAt : '';
+    if (!emailAt && session.user) {
+      emailAt = now;
+      userMetadata.marketingEmailOptInAt = emailAt;
+      metaChanged = true;
+    }
+  }
+  if (wantSms) {
+    let smsAt = typeof userMetadata.marketingSmsOptInAt === 'string' ? userMetadata.marketingSmsOptInAt : '';
+    if (!smsAt && session.user) {
+      smsAt = now;
+      userMetadata.marketingSmsOptInAt = smsAt;
+      metaChanged = true;
+    }
+  }
+  if (metaChanged) {
+    const { error: metaError } = await admin.auth.admin.updateUserById(userId, { user_metadata: userMetadata });
+    if (metaError) return done(500);
+  }
+
+  const emailAt = typeof userMetadata.marketingEmailOptInAt === 'string' ? userMetadata.marketingEmailOptInAt : '';
+  const smsAt = typeof userMetadata.marketingSmsOptInAt === 'string' ? userMetadata.marketingSmsOptInAt : '';
+  const reportEmail = Boolean(emailAt) && (wantEmail || requested.length === 0) && !appMetadata.marketingEmailConsentReportedAt;
+  const reportSms = Boolean(smsAt) && wantSms && !appMetadata.marketingSmsConsentReportedAt;
+  if (!reportEmail && !reportSms) return done();
+
+  if (reportEmail) appMetadata.marketingEmailConsentReportedAt = now;
+  if (reportSms) appMetadata.marketingSmsConsentReportedAt = now;
+  // Keep the legacy stamp so older clients still look "reported".
+  if (reportEmail && !appMetadata.marketingConsentReportedAt) {
+    appMetadata.marketingConsentReportedAt = now;
+  }
+
+  const { error: markError } = await admin.auth.admin.updateUserById(userId, { app_metadata: appMetadata });
   if (markError) return done(500);
-  reportEmailOptIn(userId, body?.source === 'checkout' ? 'checkout' : 'signup');
+  if (reportEmail) reportChannelOptIn(userId, 'email', source);
+  if (reportSms) reportChannelOptIn(userId, 'sms', source);
   return done();
 };
 
