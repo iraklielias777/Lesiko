@@ -907,6 +907,55 @@ const checkoutHold = async (req: Request): Promise<Response> => {
   return json({ ok: true });
 };
 
+/**
+ * Browser return from Flitt (wallet flows often POST without our query string).
+ * Requires a valid Flitt signature, then returns the order UUID + public_token
+ * so /api/return can redirect to confirmation.
+ */
+const returnResolve = async (req: Request): Promise<Response> => {
+  if (!FLITT_SECRET_KEY) {
+    return json({ error: 'Flitt is not configured on the server' }, 503);
+  }
+  const body = await parseBody(req);
+  const flittOrderId = String(body.order_id ?? body.orderId ?? '').trim();
+  if (!flittOrderId) {
+    return json({ error: 'order_id is required' }, 400);
+  }
+  if (!(await verifySignature(body, FLITT_SECRET_KEY))) {
+    await alert('return_signature_mismatch', 'warning',
+      'A Flitt browser return arrived with an invalid signature',
+      { flittOrderId });
+    return json({ error: 'Invalid signature' }, 401);
+  }
+
+  const findOrder = async () => {
+    const byFlitt = await admin
+      .from('orders')
+      .select('id, public_token')
+      .eq('flitt_order_id', flittOrderId)
+      .maybeSingle();
+    if (byFlitt.data?.id) return byFlitt.data;
+    const byNumber = await admin
+      .from('orders')
+      .select('id, public_token')
+      .eq('order_number', flittOrderId)
+      .maybeSingle();
+    if (byNumber.data?.id) return byNumber.data;
+    const byId = await admin
+      .from('orders')
+      .select('id, public_token')
+      .eq('id', flittOrderId)
+      .maybeSingle();
+    return byId.data;
+  };
+
+  const order = await findOrder();
+  if (!order?.id || !order.public_token) {
+    return json({ error: 'Order not found' }, 404);
+  }
+  return json({ orderId: order.id, publicToken: order.public_token });
+};
+
 /** Public guest lookup: order number + checkout email (not UUID alone). */
 const lookupOrder = async (req: Request): Promise<Response> => {
   const body = await parseBody(req);
@@ -946,6 +995,9 @@ Deno.serve(async (req) => {
     if (req.method === 'POST' && route.startsWith('/lookup')) {
       return await lookupOrder(req);
     }
+    if (req.method === 'POST' && route.startsWith('/return-resolve')) {
+      return await returnResolve(req);
+    }
     if (req.method === 'POST' && route.startsWith('/checkout-hold')) {
       return await checkoutHold(req);
     }
@@ -953,7 +1005,7 @@ Deno.serve(async (req) => {
       return await setPaymentStatus(req);
     }
 
-    return json({ error: 'Not found. Try /create-token, /callback, /order-status, /lookup, /checkout-hold or /payment-status' }, 404);
+    return json({ error: 'Not found. Try /create-token, /callback, /order-status, /lookup, /return-resolve, /checkout-hold or /payment-status' }, 404);
   } catch (error) {
     console.error('payments function failed', error);
     return json({ error: error instanceof Error ? error.message : 'Unexpected error' }, 500);
