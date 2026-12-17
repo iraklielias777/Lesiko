@@ -202,10 +202,16 @@ export const AdminSettings = () => {
                     onChange={e => handleChange('taxRate', Number(e.target.value) / 100)}
                 />
                 <Input
-                    label="Shipping rate"
+                    label="Shipping in Georgia"
                     type="number" step="1" min="0"
                     value={formData.shippingRate}
                     onChange={e => handleChange('shippingRate', Number(e.target.value))}
+                />
+                <Input
+                    label="Shipping abroad"
+                    type="number" step="1" min="0"
+                    value={formData.internationalShippingRate ?? 25}
+                    onChange={e => handleChange('internationalShippingRate', Number(e.target.value))}
                 />
                 <Input
                     label="Free shipping over"
@@ -214,10 +220,10 @@ export const AdminSettings = () => {
                     onChange={e => handleChange('freeShippingThreshold', Number(e.target.value))}
                 />
             </div>
-            <p className="text-xs text-gray-400">These drive the cart drawer progress bar and the totals on the checkout page. Currency accepts an ISO code such as USD, EUR or GEL. When QuickShipper is connected, checkout shows live courier fees instead of the flat shipping rate — the flat rate is the fallback if quotes are down. Free shipping over a threshold still zeros what the shopper pays; Lesiko still books the courier.</p>
+            <p className="text-xs text-gray-400">Flat fees at checkout (Georgia vs abroad). Free shipping over the threshold zeros the fee for both. Couriers are booked by hand in QuickShipper after payment — checkout does not quote live rates.</p>
 
             <h3 className="font-heading font-bold text-lg border-b border-gray-100 pb-2 pt-4">Dispatch origin</h3>
-            <p className="text-xs text-gray-400 -mt-2">Warehouse the courier picks up from. Latitude and longitude are required for live quotes; paste them from a map pin if you know them, otherwise the street + city is geocoded.</p>
+            <p className="text-xs text-gray-400 -mt-2">Warehouse staff use when booking a courier. Kept for fulfilment notes; not used to quote fees at checkout.</p>
             <div className="grid md:grid-cols-2 gap-4">
                 <Input label="Pickup name" value={formData.pickupName || ''} onChange={e => handleChange('pickupName', e.target.value)} />
                 <Input label="Pickup phone" value={formData.pickupPhone || ''} onChange={e => handleChange('pickupPhone', e.target.value)} />

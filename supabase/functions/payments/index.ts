@@ -137,6 +137,7 @@ const loadStoreSettings = async (): Promise<{
   taxRate: number;
   freeShippingThreshold: number;
   shippingRate: number;
+  internationalShippingRate: number;
 }> => {
   const { data } = await admin
     .from('site_content')
@@ -147,9 +148,21 @@ const loadStoreSettings = async (): Promise<{
   return {
     currency: String(content.currency || 'GEL').toUpperCase(),
     taxRate: Number(content.taxRate ?? 0.08),
-    freeShippingThreshold: Number(content.freeShippingThreshold ?? 50),
-    shippingRate: Number(content.shippingRate ?? 15),
+    freeShippingThreshold: Number(content.freeShippingThreshold ?? 100),
+    shippingRate: Number(content.shippingRate ?? 10),
+    internationalShippingRate: Number(content.internationalShippingRate ?? 25),
   };
+};
+
+const resolveFlatShippingRate = (
+  settings: { shippingRate: number; internationalShippingRate: number },
+  country?: string | null,
+) => {
+  const code = String(country || 'GE').trim().toUpperCase();
+  if (code === 'GE') return settings.shippingRate;
+  return Number.isFinite(settings.internationalShippingRate)
+    ? settings.internationalShippingRate
+    : settings.shippingRate;
 };
 
 const invokeDelivery = async (
@@ -208,9 +221,8 @@ class RepriceError extends Error {
 
 /**
  * Reprice order lines from live catalogue sell prices (sale `price`, not
- * compare_at), then recompute shipping/tax. Shipping is the stored courier
- * quote (re-checked live) or the flat rate fallback. Rejects lines that
- * exceed available stock.
+ * compare_at), then recompute shipping/tax from flat country rates.
+ * Rejects lines that exceed available stock.
  */
 const repriceOrder = async (orderId: string): Promise<{
   subtotal: number;
@@ -280,29 +292,12 @@ const repriceOrder = async (orderId: string): Promise<{
   const settings = await loadStoreSettings();
   const { data: orderRow } = await admin
     .from('orders')
-    .select('shipping_quote')
+    .select('shipping_address, shipping_quote')
     .eq('id', orderId)
     .maybeSingle();
-  const quote = (orderRow?.shipping_quote ?? null) as Record<string, unknown> | null;
-  const quotedFee = Number(quote?.fee);
-  const source = String(quote?.source || '');
-
-  let shipping = settings.shippingRate;
-  if (source === 'quickshipper' && Number.isFinite(quotedFee)) {
-    let check: Record<string, unknown>;
-    try {
-      check = await invokeDelivery('/requote', { orderId });
-    } catch (err) {
-      console.error('requote failed', err);
-      throw new RepriceError('Could not re-check shipping. Go back and pick a courier again.');
-    }
-    if (check.ok === false || check.error) {
-      throw new RepriceError(String(check.error || 'Shipping is no longer available for this address.'));
-    }
-    shipping = quotedFee;
-  } else if (Number.isFinite(quotedFee) && quotedFee >= 0) {
-    shipping = quotedFee;
-  }
+  const shippingAddress = (orderRow?.shipping_address ?? null) as Record<string, unknown> | null;
+  const country = shippingAddress?.country != null ? String(shippingAddress.country) : 'GE';
+  let shipping = resolveFlatShippingRate(settings, country);
   if (settings.freeShippingThreshold > 0 && subtotal >= settings.freeShippingThreshold) {
     shipping = 0;
   }

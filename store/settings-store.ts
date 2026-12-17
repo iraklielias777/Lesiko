@@ -3,6 +3,7 @@ import { SeoPages, StoreSettings } from '../types';
 import { ContentService, DEFAULT_SEO_PAGES, DEFAULT_STORE_SETTINGS } from '../services/content-service';
 import i18n from '../i18n';
 import { initAnalytics } from '../lib/analytics';
+import { resolveShippingRate } from '../lib/shipping';
 
 /**
  * The admin's default language applies until the visitor picks one with the
@@ -80,9 +81,9 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
 export const calculateTotals = (
   subtotal: number,
   settings: StoreSettings,
-  quotedFee?: number | null,
+  country?: string | null,
 ) => {
-  const rate = quotedFee != null && Number.isFinite(quotedFee) ? quotedFee : settings.shippingRate;
+  const rate = resolveShippingRate(settings, country);
   const threshold = settings.freeShippingThreshold;
   const shipping = threshold > 0 && subtotal >= threshold ? 0 : rate;
   const tax = subtotal * settings.taxRate;

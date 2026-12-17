@@ -63,7 +63,10 @@ export async function fillLabeled(page: Page, label: string, value: string) {
     .fill(value);
 }
 
-export async function fillShipping(page: Page, extra: Partial<typeof GUEST> = {}) {
+export async function fillShipping(
+  page: Page,
+  extra: Partial<typeof GUEST> & { country?: string } = {},
+) {
   const data = { ...GUEST, ...extra };
   await fillLabeled(page, 'Email Address', data.email);
   await fillLabeled(page, 'First Name', data.firstName);
@@ -71,9 +74,14 @@ export async function fillShipping(page: Page, extra: Partial<typeof GUEST> = {}
   await fillLabeled(page, 'Phone', data.phone);
   await fillLabeled(page, 'Address', data.address1);
   await fillLabeled(page, 'Apartment, suite, etc. (optional)', data.address2);
-  await fillLabeled(page, 'Zip Code', data.zip);
   await fillLabeled(page, 'City', data.city);
-  await fillLabeled(page, 'State', data.state);
+  await fillLabeled(page, 'State / region (optional)', data.state);
+  await fillLabeled(page, 'Postal code (optional)', data.zip);
+  if (data.country && data.country !== 'GE') {
+    await page.locator('label').filter({ hasText: /^Country$/ })
+      .locator('xpath=following::select[1]')
+      .selectOption(data.country);
+  }
 }
 
 async function fetchInStockProduct() {

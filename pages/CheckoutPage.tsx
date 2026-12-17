@@ -11,8 +11,8 @@ import { OrderSummary } from '../components/checkout/OrderSummary';
 import { cartCheckoutFingerprint, PaymentService } from '../services/payment-service';
 import { AddressService } from '../services/address-service';
 import { AuthService } from '../services/auth-service';
-import { CourierQuoteOption, DeliveryService, geocodeDropoff, QuoteResponse } from '../services/delivery-service';
-import { Address, Order, SavedAddress, ShippingQuote } from '../types';
+import { DeliveryService } from '../services/delivery-service';
+import { Address, Order, SavedAddress } from '../types';
 import { SEO } from '../components/seo/SEO';
 import { useFormatPrice } from '../lib/format';
 import { splitWordmark } from '../lib/wordmark';
@@ -22,11 +22,17 @@ import { RecallCheckout } from '../lib/recall-checkout';
 import { useWhisperr } from '@whisperr/react';
 import { identifyGuest, identifyShopper } from '../lib/whisperr-identity';
 import { WelcomeOfferService } from '../services/welcome-offer-service';
+import { isGeorgiaCountry, resolveShippingRate } from '../lib/shipping';
 
 type CheckoutStep = 'shipping' | 'payment';
 
 /** Temporary. Set true to collect order requests without Flitt. */
 const CARD_PAYMENTS_HELD = false;
+
+/** Preset destinations; anything else is typed under Other. */
+const CHECKOUT_COUNTRY_CODES = [
+  'GE', 'AM', 'AZ', 'TR', 'RU', 'UA', 'DE', 'FR', 'GB', 'US', 'OTHER',
+] as const;
 
 export const CheckoutPage = () => {
   const fmt = useFormatPrice();
@@ -59,10 +65,7 @@ export const CheckoutPage = () => {
   const [saveAddress, setSaveAddress] = useState(false);
   const [recallConsent, setRecallConsent] = useState(false);
   const [marketingOptIn, setMarketingOptIn] = useState(false);
-  const [quoting, setQuoting] = useState(false);
-  const [quoteResult, setQuoteResult] = useState<QuoteResponse | null>(null);
-  const [selectedCourier, setSelectedCourier] = useState<CourierQuoteOption | null>(null);
-  const [quoteNotice, setQuoteNotice] = useState<string | null>(null);
+  const [countryOther, setCountryOther] = useState('');
   const flittRootRef = useRef<HTMLDivElement>(null);
   const mountedTokenRef = useRef<string | null>(null);
   const prefilledRef = useRef(false);
@@ -91,10 +94,8 @@ export const CheckoutPage = () => {
   });
 
   const subtotal = getSubtotal();
-  const quotedFee = selectedCourier?.fee
-    ?? (quoteResult && !quoteResult.configured ? quoteResult.fallbackFee : undefined)
-    ?? (quoteResult && quoteResult.quotes.length === 0 ? quoteResult.fallbackFee : undefined);
-  const baseTotals = calculateTotals(subtotal, settings, quotedFee ?? null);
+  const baseTotals = calculateTotals(subtotal, settings, address.country);
+  const flatShippingRate = resolveShippingRate(settings, address.country);
   const previewDiscount = welcomeEligible ? Math.round(subtotal * 10) / 100 : 0;
   const previewTax = Math.round((subtotal - previewDiscount) * settings.taxRate * 100) / 100;
   const previewTotal = Math.round(
@@ -106,7 +107,14 @@ export const CheckoutPage = () => {
   const tax = serverPricing?.tax ?? previewTax;
   const total = serverPricing?.total ?? previewTotal;
   const displayTotal = chargedTotal ?? total;
-  const needsCourierPick = !!quoteResult?.configured && quoteResult.quotes.length > 0 && !selectedCourier;
+  const countrySelectValue = (() => {
+    const code = String(address.country || 'GE').trim().toUpperCase();
+    if ((CHECKOUT_COUNTRY_CODES as readonly string[]).includes(code) && code !== 'OTHER') {
+      return code;
+    }
+    if (!code || code === 'OTHER') return 'OTHER';
+    return 'OTHER';
+  })();
   const [wmBefore, wmAccent] = splitWordmark(settings.storeName || 'LesiKo');
 
   // Refresh sale/catalogue prices as soon as checkout opens.
@@ -179,22 +187,10 @@ export const CheckoutPage = () => {
     RecallCheckout.scheduleForm(address, recallConsent, items);
   }, [step, address, recallConsent, items]);
 
-  const clearQuotes = () => {
-    setQuoteResult(null);
-    setSelectedCourier(null);
-    setQuoteNotice(null);
-    setAddress(prev => {
-      const next = { ...prev };
-      delete next.lat;
-      delete next.lng;
-      return next;
-    });
-  };
-
   const applySavedAddress = (id: string) => {
     setSelectedAddressId(id);
-    clearQuotes();
     if (id === 'new') {
+      setCountryOther('');
       setAddress((prev) => ({
         ...prev,
         email: user?.email || prev.email,
@@ -212,6 +208,13 @@ export const CheckoutPage = () => {
     }
     const def = savedAddresses.find((a) => a.id === id);
     if (!def) return;
+    const country = def.country || 'GE';
+    const code = country.trim().toUpperCase();
+    if ((CHECKOUT_COUNTRY_CODES as readonly string[]).includes(code) && code !== 'OTHER') {
+      setCountryOther('');
+    } else {
+      setCountryOther(country);
+    }
     setAddress({
       email: user?.email || def.email,
       firstName: def.firstName,
@@ -222,91 +225,28 @@ export const CheckoutPage = () => {
       city: def.city,
       state: def.state,
       zip: def.zip,
-      country: def.country || 'GE',
+      country,
     });
   };
 
-  const lookupCouriers = async (): Promise<QuoteResponse | null> => {
-    setQuoting(true);
-    setQuoteNotice(null);
-    setSelectedCourier(null);
-    try {
-      let lat = address.lat;
-      let lng = address.lng;
-      if (lat == null || lng == null) {
-        const pin = await geocodeDropoff(`${address.address1}, ${address.city || 'Tbilisi'}, Georgia`);
-        if (pin) {
-          lat = pin.lat;
-          lng = pin.lng;
-        }
-      }
-      const result = await DeliveryService.quote({
-        address1: address.address1,
-        address2: address.address2,
-        city: address.city,
-        lat,
-        lng,
-      });
-      setQuoteResult(result);
-      if (result.lat != null && result.lng != null) {
-        setAddress(prev => ({ ...prev, lat: result.lat, lng: result.lng }));
-      }
-      if (result.error) {
-        setQuoteNotice(
-          result.errorCode === 'address_not_found' ? t('checkout.addressNotFound') : result.error,
-        );
-      }
-      if (result.configured && result.quotes.length === 0 && !result.error) {
-        setQuoteNotice(t('checkout.deliveryFallback', { amount: fmt(result.fallbackFee ?? settings.shippingRate) }));
-      }
-      if (!result.configured) {
-        setQuoteNotice(t('checkout.deliveryFallback', { amount: fmt(result.fallbackFee ?? settings.shippingRate) }));
-      }
-      if (!result.error) {
-        // Delivery was quotable: either real courier options came back, or the
-        // configured flat fallback fee applies.
-        WhisperrEvents.deliveryOptionsReturned({
-          courierProviderIds: result.quotes.map(option => option.providerId).join(','),
-          courierNames: result.quotes.map(option => option.providerName).join(','),
-          fees: result.quotes.map(option => option.fee).join(','),
-          etaMinutes: result.quotes.map(option => option.etaMinutes ?? '').join(','),
-          usedFallbackFee: !result.configured || result.quotes.length === 0,
-        });
-      }
-      return result;
-    } catch (err: any) {
-      const fallback: QuoteResponse = { configured: false, quotes: [], fallbackFee: settings.shippingRate };
-      setQuoteResult(fallback);
-      setQuoteNotice(err?.message || t('checkout.deliveryFallback', { amount: fmt(settings.shippingRate) }));
-      return fallback;
-    } finally {
-      setQuoting(false);
+  const setCountryFromSelect = (value: string) => {
+    if (value === 'OTHER') {
+      const next = countryOther.trim() || 'OTHER';
+      setAddress(prev => ({ ...prev, country: next }));
+      return;
     }
+    setCountryOther('');
+    setAddress(prev => ({ ...prev, country: value }));
   };
 
   const handleShippingSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    let result = quoteResult;
-    if (!result) {
-      result = await lookupCouriers();
-      if (!result) return;
-    }
-    if (result.errorCode === 'address_not_found' || (result.error && result.configured && !(result.quotes && result.quotes.length))) {
-      setQuoteNotice(
-        result.errorCode === 'address_not_found' ? t('checkout.addressNotFound') : result.error,
-      );
-      WhisperrEvents.deliveryAddressNotServiceable({
-        deliveryErrorCategory: result.errorCode || 'no_courier_available',
-        courierServiceConfigured: !!result.configured,
-        quoteCount: result.quotes?.length ?? 0,
-        fallbackFeeAvailable: result.fallbackFee != null,
-      });
+    const country = address.country.trim();
+    if (!country || country.toUpperCase() === 'OTHER') {
+      setError(t('checkout.countryRequired'));
       return;
     }
-    if (result.configured && result.quotes.length > 0 && !selectedCourier) {
-      setQuoteNotice(t('checkout.pickCourierHint'));
-      return;
-    }
+    setError(null);
     if (isAuthenticated && user && saveAddress && selectedAddressId === 'new') {
       try {
         await AddressService.addAddress(user.id, { ...address, email: user.email }, savedAddresses.length === 0);
@@ -330,17 +270,6 @@ export const CheckoutPage = () => {
 
   const makeOrder = (): Order => {
     const orderNumber = `LK${Date.now().toString().slice(-8)}`;
-    const coordsReady = quoteResult?.lat != null && quoteResult?.lng != null
-      && quoteResult.fromLat != null && quoteResult.fromLng != null;
-    const shippingQuote: ShippingQuote = selectedCourier && coordsReady
-      ? DeliveryService.toSnapshot(selectedCourier, {
-          lat: quoteResult.lat!,
-          lng: quoteResult.lng!,
-          fromLat: quoteResult.fromLat!,
-          fromLng: quoteResult.fromLng!,
-        })
-      : DeliveryService.fallbackSnapshot(quotedFee ?? settings.shippingRate);
-
     return {
       id: crypto.randomUUID(),
       orderNumber,
@@ -357,7 +286,7 @@ export const CheckoutPage = () => {
       total,
       createdAt: new Date().toISOString().split('T')[0],
       flittOrderId: orderNumber,
-      shippingQuote,
+      shippingQuote: DeliveryService.fallbackSnapshot(flatShippingRate),
     };
   };
 
@@ -369,7 +298,7 @@ export const CheckoutPage = () => {
     const fingerprint = cartCheckoutFingerprint(
       items,
       address,
-      selectedCourier ? String(selectedCourier.providerId) : 'fallback',
+      `flat:${String(address.country || 'GE').toUpperCase()}`,
     );
 
     const boot = async () => {
@@ -424,7 +353,7 @@ export const CheckoutPage = () => {
     const fingerprint = cartCheckoutFingerprint(
       items,
       address,
-      selectedCourier ? String(selectedCourier.providerId) : 'fallback',
+      `flat:${String(address.country || 'GE').toUpperCase()}`,
     );
 
     const boot = async () => {
@@ -489,7 +418,7 @@ export const CheckoutPage = () => {
             failureCategory,
             cartTotal: total,
             currency: settings.currency || 'GEL',
-            courierProviderId: selectedCourier?.providerId ?? null,
+            courierProviderId: null,
           });
         }
       } finally {
@@ -630,7 +559,7 @@ export const CheckoutPage = () => {
                       type="text" required
                       className="w-full p-2 border border-gray-300 rounded focus:ring-2 focus:ring-brand-green outline-none"
                       value={address.address1}
-                      onChange={(e) => { clearQuotes(); setAddress({ ...address, address1: e.target.value }); }}
+                      onChange={(e) => setAddress({ ...address, address1: e.target.value })}
                     />
                   </div>
 
@@ -640,38 +569,76 @@ export const CheckoutPage = () => {
                       type="text"
                       className="w-full p-2 border border-gray-300 rounded focus:ring-2 focus:ring-brand-green outline-none"
                       value={address.address2}
-                      onChange={(e) => { clearQuotes(); setAddress({ ...address, address2: e.target.value }); }}
+                      onChange={(e) => setAddress({ ...address, address2: e.target.value })}
                     />
                   </div>
 
-                  <div className="grid grid-cols-3 gap-4">
-                    <div className="col-span-1">
-                      <label className="block text-sm font-medium text-gray-700 mb-1">{t('checkout.zip')}</label>
-                      <input
-                        type="text" required
-                        className="w-full p-2 border border-gray-300 rounded focus:ring-2 focus:ring-brand-green outline-none"
-                        value={address.zip}
-                        onChange={(e) => setAddress({ ...address, zip: e.target.value })}
-                      />
-                    </div>
-                    <div className="col-span-1">
+                  <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
+                    <div>
                       <label className="block text-sm font-medium text-gray-700 mb-1">{t('checkout.city')}</label>
                       <input
                         type="text" required
                         className="w-full p-2 border border-gray-300 rounded focus:ring-2 focus:ring-brand-green outline-none"
                         value={address.city}
-                        onChange={(e) => { clearQuotes(); setAddress({ ...address, city: e.target.value }); }}
+                        onChange={(e) => setAddress({ ...address, city: e.target.value })}
                       />
                     </div>
-                    <div className="col-span-1">
-                      <label className="block text-sm font-medium text-gray-700 mb-1">{t('checkout.state')}</label>
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">{t('checkout.stateOptional')}</label>
                       <input
-                        type="text" required
+                        type="text"
                         className="w-full p-2 border border-gray-300 rounded focus:ring-2 focus:ring-brand-green outline-none"
                         value={address.state}
                         onChange={(e) => setAddress({ ...address, state: e.target.value })}
                       />
                     </div>
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">{t('checkout.zipOptional')}</label>
+                      <input
+                        type="text"
+                        className="w-full p-2 border border-gray-300 rounded focus:ring-2 focus:ring-brand-green outline-none"
+                        value={address.zip}
+                        onChange={(e) => setAddress({ ...address, zip: e.target.value })}
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">{t('checkout.country')}</label>
+                    <select
+                      required
+                      className="w-full p-2 border border-gray-300 rounded focus:ring-2 focus:ring-brand-green outline-none"
+                      value={countrySelectValue}
+                      onChange={(e) => setCountryFromSelect(e.target.value)}
+                    >
+                      {CHECKOUT_COUNTRY_CODES.map((code) => (
+                        <option key={code} value={code}>
+                          {t(`checkout.countries.${code}`)}
+                        </option>
+                      ))}
+                    </select>
+                    {countrySelectValue === 'OTHER' && (
+                      <input
+                        type="text"
+                        required
+                        className="mt-2 w-full p-2 border border-gray-300 rounded focus:ring-2 focus:ring-brand-green outline-none"
+                        placeholder={t('checkout.countryOtherPlaceholder')}
+                        value={countryOther}
+                        onChange={(e) => {
+                          const value = e.target.value;
+                          setCountryOther(value);
+                          setAddress(prev => ({ ...prev, country: value.trim() || 'OTHER' }));
+                        }}
+                      />
+                    )}
+                    <p className="mt-2 text-xs text-gray-500">
+                      {isGeorgiaCountry(address.country)
+                        ? t('checkout.flatShippingGeorgia', { amount: fmt(flatShippingRate) })
+                        : t('checkout.flatShippingAbroad', { amount: fmt(flatShippingRate) })}
+                      {settings.freeShippingThreshold > 0 && (
+                        <>{' '}{t('checkout.flatShippingFreeOver', { amount: fmt(settings.freeShippingThreshold) })}</>
+                      )}
+                    </p>
                   </div>
                 </div>
 
@@ -686,70 +653,18 @@ export const CheckoutPage = () => {
                   </label>
                 )}
 
-                <div className="mt-8 space-y-4">
-                  <div>
-                    <h3 className="text-sm font-bold uppercase tracking-wider text-gray-500 mb-3">{t('checkout.pickCourier')}</h3>
-                    {quoteNotice && (
-                      <p className="text-sm text-amber-700 bg-amber-50 border border-amber-100 rounded-lg px-3 py-2 mb-3">{quoteNotice}</p>
-                    )}
-                    {quoteResult?.quotes && quoteResult.quotes.length > 0 && (
-                      <div className="space-y-2">
-                        {quoteResult.quotes.map(option => {
-                          const selected = selectedCourier?.providerId === option.providerId;
-                          return (
-                            <label
-                              key={option.providerId}
-                              className={`flex items-center gap-3 p-3 rounded-xl border cursor-pointer ${
-                                selected ? 'border-brand-green bg-brand-green/5 ring-1 ring-brand-green' : 'border-gray-200 hover:border-gray-300'
-                              }`}
-                            >
-                              <input
-                                type="radio"
-                                name="courier"
-                                className="accent-brand-green"
-                                checked={selected}
-                                onChange={() => {
-                                  setSelectedCourier(option);
-                                  WhisperrEvents.courierSelected({
-                                    courierProviderId: option.providerId,
-                                    courierName: option.providerName,
-                                    fee: option.fee,
-                                    etaMinutes: option.etaMinutes ?? null,
-                                  });
-                                }}
-                              />
-                              {option.logoUrl ? (
-                                <img src={option.logoUrl} alt="" className="w-8 h-8 object-contain" />
-                              ) : (
-                                <span className="w-8 h-8 rounded-full bg-gray-100" />
-                              )}
-                              <span className="flex-1 font-medium text-sm text-gray-900">
-                                {option.providerName}
-                                {option.etaMinutes ? (
-                                  <span className="block text-xs text-gray-400 font-normal">{t('checkout.etaMinutes', { count: option.etaMinutes })}</span>
-                                ) : null}
-                              </span>
-                              <span className="font-heading font-bold text-sm">{fmt(option.fee)}</span>
-                            </label>
-                          );
-                        })}
-                      </div>
-                    )}
-                  </div>
+                {error && step === 'shipping' && (
+                  <div className="mt-4 bg-red-50 border border-red-200 text-red-600 px-4 py-3 rounded text-sm">{error}</div>
+                )}
 
-                  <div className="flex justify-end">
-                    <Button
-                      type="submit"
-                      size="lg"
-                      disabled={refreshing || items.length === 0 || quoting || needsCourierPick}
-                    >
-                      {quoting
-                        ? t('checkout.checkingDelivery')
-                        : !quoteResult
-                          ? t('checkout.checkDelivery')
-                          : t('checkout.continueToPayment')}
-                    </Button>
-                  </div>
+                <div className="mt-8 flex justify-end">
+                  <Button
+                    type="submit"
+                    size="lg"
+                    disabled={refreshing || items.length === 0}
+                  >
+                    {t('checkout.continueToPayment')}
+                  </Button>
                 </div>
               </form>
             )}

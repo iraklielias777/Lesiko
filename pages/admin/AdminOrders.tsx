@@ -244,31 +244,38 @@ export const AdminOrders = () => {
                             Last courier update: {new Date(selectedOrder.qsWebhookAt).toLocaleString()}
                           </p>
                         )}
-                        {selectedOrder.paymentStatus === 'paid'
-                          && selectedOrder.shippingQuote?.source === 'quickshipper'
-                          && !selectedOrder.qsOrderId && (
+                        {selectedOrder.paymentStatus === 'paid' && !selectedOrder.qsOrderId && (
                           <div className="mt-3 max-w-md rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-950">
                             <p className="font-bold">Book courier manually</p>
                             <p className="mt-1 leading-relaxed">
-                              Register this order in QuickShipper, then update fulfilment status here.
+                              Register this order in QuickShipper (or your abroad carrier), then update fulfilment status here.
                             </p>
                             <ul className="mt-2 space-y-0.5 text-amber-900">
                               <li>
-                                Courier:{' '}
-                                <span className="font-medium">
-                                  {selectedOrder.shippingQuote.providerName || t('checkout.courier')}
-                                </span>
+                                Shipping charged:{' '}
+                                <span className="font-medium">{fmt(selectedOrder.shipping)}</span>
                               </li>
-                              <li>
-                                Quoted fee:{' '}
-                                <span className="font-medium">{fmt(selectedOrder.shippingQuote.fee)}</span>
-                              </li>
+                              {selectedOrder.shippingQuote?.fee != null && (
+                                <li>
+                                  Quote snapshot:{' '}
+                                  <span className="font-medium">{fmt(selectedOrder.shippingQuote.fee)}</span>
+                                  {selectedOrder.shippingQuote.providerName
+                                    ? ` · ${selectedOrder.shippingQuote.providerName}`
+                                    : ''}
+                                </li>
+                              )}
                               {selectedOrder.shippingAddress?.phone && (
                                 <li>
                                   Phone:{' '}
                                   <span className="font-medium">{selectedOrder.shippingAddress.phone}</span>
                                 </li>
                               )}
+                              <li>
+                                Country:{' '}
+                                <span className="font-medium">
+                                  {selectedOrder.shippingAddress?.country || 'GE'}
+                                </span>
+                              </li>
                               <li>
                                 Drop-off:{' '}
                                 <span className="font-medium">
@@ -280,11 +287,12 @@ export const AdminOrders = () => {
                                       selectedOrder.shippingAddress?.state,
                                       selectedOrder.shippingAddress?.zip,
                                     ].filter(Boolean).join(', '),
+                                    selectedOrder.shippingAddress?.country,
                                   ].filter(Boolean).join(', ')}
                                 </span>
                               </li>
                             </ul>
-                            {AUTO_DISPATCH_COURIER && (
+                            {AUTO_DISPATCH_COURIER && selectedOrder.shippingQuote?.source === 'quickshipper' && (
                               <button
                                 type="button"
                                 className="mt-2 font-bold text-brand-ink hover:underline"

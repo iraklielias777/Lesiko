@@ -6,21 +6,25 @@ it has to happen. Each step is a few minutes; the whole list is one sitting.
 The store's address is `https://www.lesiko.ge` (`ORIGIN` below). The apex
 `lesiko.ge` must also be attached on Vercel so it redirects to `www`.
 
-## Current operating mode (Flitt on, courier booked by hand)
+## Current operating mode (Flitt on, flat shipping, courier booked by hand)
 
-1. Checkout shows QuickShipper courier quotes when configured (flat shipping
-   fallback otherwise). Shoppers pay that fee through Flitt.
+1. Checkout does **not** quote live couriers. Shoppers enter an address
+   (Georgia or abroad) and pay Flitt. Fees are flat from Admin → Settings:
+   Georgia `shippingRate` (default **10 GEL**), abroad
+   `internationalShippingRate` (default **25 GEL**), free when subtotal ≥
+   `freeShippingThreshold` (default **100 GEL**). Confirm those three values
+   are saved in production `store_settings` (code defaults only apply when a
+   field is missing).
 2. `CARD_PAYMENTS_HELD` is `false` in the storefront. Deploy the updated
-   `payments` edge function with the storefront that enables Flitt.
+   `payments` edge function with the storefront.
 3. `AUTO_DISPATCH_COURIER` is `false` in `payments` and `lib/fulfilment.ts`.
    A paid Flitt callback marks the order paid, reduces stock, and creates an
    `order_paid` alert that says to book the courier manually. It does **not**
    call `/delivery/dispatch`.
-4. Staff open Admin → Orders, copy phone/address/courier preference into
-   QuickShipper (app or portal), then advance fulfilment status on the order.
-5. Production QuickShipper dispatch credentials and webhook setup stay a later
-   gate. Quotes may keep using the sandbox Delivery API until API booking is
-   verified.
+4. Staff open Admin → Orders, copy phone / full address / country into
+   QuickShipper (or an abroad carrier), then advance fulfilment status.
+5. QuickShipper API credentials are optional for checkout. Keep them for a
+   later API-booking gate; they are unused while auto-dispatch is off.
 
 **Sandbox paid dry run before live Flitt credentials:** place one Flitt sandbox
 order (`4444555566661111`). Expect: paid alert with the manual-booking line,
@@ -28,7 +32,8 @@ stock reduced, no QuickShipper job, no `delivery_dispatch_failed` alert. Book
 that order by hand in QuickShipper. Only then switch `FLITT_MERCHANT_ID` /
 `FLITT_SECRET_KEY` to live.
 
-To re-enable API booking later: set `AUTO_DISPATCH_COURIER` to `true` in both
+To re-enable API booking later: restore a QuickShipper quote path (or staff
+API book from a saved snapshot), set `AUTO_DISPATCH_COURIER` to `true` in both
 places, deploy `payments`, and confirm Admin shows **Book via API**.
 
 ## 1. Vercel

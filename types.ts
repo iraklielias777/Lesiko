@@ -221,7 +221,9 @@ export interface StoreSettings {
   currency: string;
   taxRate: number; // fraction, e.g. 0.08
   freeShippingThreshold: number;
-  shippingRate: number; // charged when the order is under the free threshold
+  shippingRate: number; // Georgia, when the order is under the free threshold
+  /** Flat fee for non-Georgia addresses when under the free threshold. */
+  internationalShippingRate: number;
   // Canonical origin, e.g. https://lesiko.ge. Absolute URLs cannot be inferred
   // from the browser because previews and staging serve the same bundle.
   siteUrl: string;
