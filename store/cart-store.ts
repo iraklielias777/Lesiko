@@ -20,7 +20,12 @@ interface CartState {
   /** The open checkout of this cart, from the moment the shopper leaves the cart for checkout. */
   checkoutId: string | null;
 
-  addItem: (product: Product, quantity?: number, variant?: ProductVariant) => void;
+  addItem: (
+    product: Product,
+    quantity?: number,
+    variant?: ProductVariant,
+    options?: { open?: boolean },
+  ) => void;
   removeItem: (itemId: string) => void;
   updateQuantity: (itemId: string, quantity: number) => void;
   toggleCart: () => void;
@@ -110,7 +115,7 @@ export const useCartStore = create<CartState>()(
       cartSecret: crypto.randomUUID(),
       checkoutId: null,
 
-      addItem: (product, quantity = 1, variant) => {
+      addItem: (product, quantity = 1, variant, options) => {
         const existingItem = get().items.find((item) => {
            const sameProduct = item.product.id === product.id;
            const sameVariant = item.selectedVariant?.id === variant?.id;
@@ -120,6 +125,7 @@ export const useCartStore = create<CartState>()(
         const addToast = useToastStore.getState().addToast;
         const max = availableStock(product, variant);
         const desired = (existingItem?.quantity || 0) + quantity;
+        const openDrawer = options?.open !== false;
 
         if (max <= 0) {
           addToast(i18n.t('cart.outOfStockToast'));
@@ -143,7 +149,7 @@ export const useCartStore = create<CartState>()(
                 ? { ...item, quantity: nextQty }
                 : item
             ),
-            isOpen: true,
+            ...(openDrawer ? { isOpen: true } : {}),
           }));
         } else {
           set((state) => ({
@@ -153,7 +159,7 @@ export const useCartStore = create<CartState>()(
               quantity: Math.min(quantity, max),
               selectedVariant: variant,
             }],
-            isOpen: true,
+            ...(openDrawer ? { isOpen: true } : {}),
           }));
         }
 

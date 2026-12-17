@@ -9,7 +9,11 @@ export const ASSISTANT_SURFACE_STATE_EVENT =
 const activeSurfaces = new Set<AssistantSurface>();
 const discoverySuppressors = new Set<DiscoverySuppressor>();
 
+const isRecallChatOpen = () => activeSurfaces.has("recall-chat");
+
 const dispatchDiscovery = (suppressed: boolean) => {
+  // Never hide an open chat — whisperr-discovery:open steps the surface aside.
+  if (suppressed && isRecallChatOpen()) return;
   window.dispatchEvent(
     new Event(
       suppressed ? "whisperr-discovery:open" : "whisperr-discovery:close",

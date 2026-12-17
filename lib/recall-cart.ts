@@ -127,7 +127,8 @@ const addFromChat = async (item: CartRequest): Promise<CartResult> => {
     if (item.conversationId) {
       try { sessionStorage.setItem(CONVERSATION_KEY, item.conversationId); } catch { /* ignore */ }
     }
-    useCartStore.getState().addItem(product, quantity, variant ?? undefined);
+    // Chat has its own basket UI; opening the site drawer would hide the chat.
+    useCartStore.getState().addItem(product, quantity, variant ?? undefined, { open: false });
     return { ok: true, ...summary() };
   } catch {
     return { ok: false, reason: 'error' };
