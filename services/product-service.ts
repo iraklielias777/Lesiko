@@ -275,6 +275,8 @@ const applyFilters = (query: any, filters: CatalogueFilters, resolved: ResolvedF
     );
   }
 
+  // Unpriced / zero-price rows stay in Admin but never appear on the storefront.
+  query = query.gt('price', 0);
   if (filters.minPrice !== undefined) query = query.gte('price', filters.minPrice);
   if (filters.maxPrice !== undefined) query = query.lte('price', filters.maxPrice);
   if (filters.inStock) query = query.gt('inventory_quantity', 0);
@@ -308,7 +310,7 @@ export const invalidateFacets = () => {
 
 const fetchFacetRows = async (): Promise<FacetRow[]> => {
   if (!supabase) return [];
-  const { data, error } = await supabase.from('products').select(FACET_COLUMNS);
+  const { data, error } = await supabase.from('products').select(FACET_COLUMNS).gt('price', 0);
   if (error) {
     console.error('Error loading facet data:', error);
     return [];
@@ -370,6 +372,7 @@ export const ProductService = {
     const { data: trending } = await supabase
       .from('products')
       .select(CARD_COLUMNS)
+      .gt('price', 0)
       .eq('is_trending', true)
       .order('created_at', { ascending: false })
       .limit(limit);
@@ -380,6 +383,7 @@ export const ProductService = {
     const { data: filler } = await supabase
       .from('products')
       .select(CARD_COLUMNS)
+      .gt('price', 0)
       .eq('is_trending', false)
       .order('created_at', { ascending: false })
       .limit(limit - found.length);
@@ -396,6 +400,7 @@ export const ProductService = {
     const { data, error } = await supabase
       .from('products')
       .select(CARD_COLUMNS)
+      .gt('price', 0)
       .or(clause)
       .order('created_at', { ascending: false })
       .limit(limit);
@@ -425,6 +430,7 @@ export const ProductService = {
       .from('products')
       .select(FULL_COLUMNS)
       .eq('slug', slug)
+      .gt('price', 0)
       .maybeSingle();
 
     if (error || !data) return undefined;
@@ -464,6 +470,7 @@ export const ProductService = {
         .from('products')
         .select(CARD_COLUMNS)
         .neq('id', productId)
+        .gt('price', 0)
         .gt('inventory_quantity', 0);
       if (scoped && categorySlug) query = query.eq('category_id', categorySlug);
       return query.order('is_trending', { ascending: false })
