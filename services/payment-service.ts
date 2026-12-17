@@ -382,8 +382,11 @@ export const PaymentService = {
 
     const app = window.checkout(selector, {
       options: {
-        methods: ['card'],
+        // Card + wallets (Apple Pay / Google Pay). Apple Pay also needs the
+        // Apple domain association file served at /.well-known/… on www.
+        methods: ['card', 'wallets'],
         methods_disabled: [],
+        wallet_methods_enabled: ['apple', 'google'],
         card_icons: ['mastercard', 'visa', 'maestro'],
         active_tab: 'card',
         full_screen: false,
@@ -409,7 +412,11 @@ export const PaymentService = {
     };
 
     if (handlers?.onSuccess) {
-      bind('success', () => handlers.onSuccess?.());
+      // Wallet flows sometimes emit `callback` / `success` without a full-page
+      // redirect; either one should take the shopper to confirmation.
+      const go = () => handlers.onSuccess?.();
+      bind('success', go);
+      bind('callback', go);
     }
     if (handlers?.onError) {
       bind('error', (model: any) => {

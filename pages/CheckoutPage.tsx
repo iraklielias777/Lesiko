@@ -434,6 +434,40 @@ export const CheckoutPage = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [step, refreshing]);
 
+  // Wallet sheets (Apple Pay) sometimes finish without Flitt's in-page success
+  // event or response_url redirect. Poll the pending order and leave checkout
+  // once the server callback marks it paid.
+  useEffect(() => {
+    if (CARD_PAYMENTS_HELD) return;
+    if (step !== 'payment' || !pendingOrderId) return;
+    const publicToken = sessionStorage.getItem(PaymentService.PENDING_TOKEN_KEY);
+    if (!publicToken) return;
+
+    let cancelled = false;
+    let ticks = 0;
+    const confirmationPath = `/order-confirmation?order=${encodeURIComponent(pendingOrderId)}&token=${encodeURIComponent(publicToken)}`;
+
+    const tick = async () => {
+      ticks += 1;
+      if (ticks > 90 || cancelled) return;
+      try {
+        const order = await PaymentService.getOrderStatus(pendingOrderId, publicToken);
+        if (cancelled) return;
+        if (order?.paymentStatus === 'paid' || order?.paymentStatus === 'failed') {
+          navigate(confirmationPath);
+        }
+      } catch {
+        // Keep polling; transient network errors are fine.
+      }
+    };
+
+    const id = window.setInterval(tick, 2000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(id);
+    };
+  }, [step, pendingOrderId, navigate]);
+
   return (
     <div className="min-h-screen bg-gray-50 pb-20">
       <SEO title={t('common.checkout')} noindex />

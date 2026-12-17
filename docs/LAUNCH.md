@@ -121,6 +121,23 @@ merchant portal asks for defaults, use those two. Switch the two edge-function
 secrets from the sandbox merchant to the live credentials only after the
 test-mode purchase has been seen end to end on the dashboard.
 
+### Apple Pay domain verification (required before Apple Pay works)
+
+Card and Google Pay can succeed without this. Apple Pay cannot: the sheet may
+open, then nothing charges and the shopper is not redirected.
+
+1. Ask Flitt for `apple-developer-merchantid-domain-association` (or `.txt`) for
+   `www.lesiko.ge`.
+2. Put the file at
+   `public/.well-known/apple-developer-merchantid-domain-association` (no
+   extension is preferred) and deploy. It must return **plain text**, not the
+   SPA HTML. Confirm with:
+   `curl -sI https://www.lesiko.ge/.well-known/apple-developer-merchantid-domain-association`
+   — `content-type` must not be `text/html`.
+3. Tell Flitt the file is live so they activate the domain with Apple.
+4. Retest Apple Pay on Safari (iPhone or Mac). Expect: Flitt callback → order
+   `paid` → thank-you page.
+
 ## 5. Every variable and secret, in one place
 
 | Where | Name | Value | Notes |
