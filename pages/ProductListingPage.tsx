@@ -26,6 +26,42 @@ const SORT_OPTIONS: SortOption[] = ['relevance', 'price_asc', 'price_desc', 'new
 const ITEMS_PER_PAGE = 12;
 
 /**
+ * Compact page list for the storefront pager. Rendering every page button
+ * (32+) in one flex row blew the layout wider than the phone viewport, so a
+ * swipe left showed only blank space and the high page numbers.
+ */
+const pageItems = (current: number, total: number): Array<number | 'gap'> => {
+  if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1);
+
+  const set = new Set<number>([1, total, current]);
+  for (let d = 1; d <= 1; d++) {
+    if (current - d > 1) set.add(current - d);
+    if (current + d < total) set.add(current + d);
+  }
+  // Keep a little more context near the ends so 1…3 and n-2…n don't feel sparse.
+  if (current <= 3) {
+    set.add(2);
+    set.add(3);
+    set.add(4);
+  }
+  if (current >= total - 2) {
+    set.add(total - 1);
+    set.add(total - 2);
+    set.add(total - 3);
+  }
+
+  const sorted = [...set].filter(n => n >= 1 && n <= total).sort((a, b) => a - b);
+  const out: Array<number | 'gap'> = [];
+  for (const n of sorted) {
+    if (out.length && typeof out[out.length - 1] === 'number' && n - (out[out.length - 1] as number) > 1) {
+      out.push('gap');
+    }
+    out.push(n);
+  }
+  return out;
+};
+
+/**
  * Every filter, the sort and the page number live in the address bar. That is
  * what makes a listing survive a trip to a product and back, a reload, or a
  * shared link — component state used to hold them and lost them on the way
@@ -251,6 +287,14 @@ export const ProductListingPage = () => {
   const totalPages = Math.max(1, Math.ceil(results.total / ITEMS_PER_PAGE));
   const paginatedProducts = results.products;
 
+  // A filter change (or a stale shared `?page=`) can leave the URL past the
+  // last page; snap back so the grid is not an empty white panel.
+  useEffect(() => {
+    if (!loading && results.total > 0 && currentPage > totalPages) {
+      setCurrentPage(totalPages);
+    }
+  }, [loading, results.total, currentPage, totalPages]);
+
   // Whichever row backs this view owns its SEO copy. A filtered listing with no
   // row of its own falls through to the shop-all page entry.
   const activeCategory = !isBrandPage && slug ? categories.find(c => c.slug === slug) : undefined;
@@ -330,7 +374,7 @@ export const ProductListingPage = () => {
   };
 
   return (
-    <div className="bg-white min-h-screen pb-20">
+    <div className="bg-white min-h-screen pb-20 overflow-x-hidden">
       <SEO 
         title={resolved.title}
         description={resolved.description}
@@ -509,37 +553,50 @@ export const ProductListingPage = () => {
 
                 {/* Pagination Controls */}
                 {totalPages > 1 && (
-                    <div className="flex justify-center items-center gap-2 mt-16 pt-8 border-t border-gray-100">
+                    <div className="flex max-w-full flex-wrap justify-center items-center gap-2 mt-16 pt-8 border-t border-gray-100">
                         <button 
+                            type="button"
                             onClick={() => handlePageChange(currentPage - 1)}
                             disabled={currentPage === 1}
+                            aria-label="Previous page"
                             className="p-2 rounded-lg border border-gray-200 text-gray-600 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
                         >
                             <ChevronLeft className="w-5 h-5" />
                         </button>
                         
-                        <div className="flex items-center gap-1">
-                            {[...Array(totalPages)].map((_, i) => {
-                                const page = i + 1;
-                                return (
-                                    <button
-                                        key={page}
-                                        onClick={() => handlePageChange(page)}
-                                        className={`w-10 h-10 rounded-lg flex items-center justify-center text-sm font-bold transition-all ${
-                                            currentPage === page 
-                                            ? 'bg-brand-dark text-white shadow-md' 
-                                            : 'text-gray-600 hover:bg-gray-100'
-                                        }`}
-                                    >
-                                        {page}
-                                    </button>
-                                );
-                            })}
+                        <div className="flex max-w-full flex-wrap items-center justify-center gap-1">
+                            {pageItems(currentPage, totalPages).map((item, i) =>
+                              item === 'gap' ? (
+                                <span
+                                  key={`gap-${i}`}
+                                  className="w-8 h-10 flex items-center justify-center text-sm font-bold text-gray-400"
+                                  aria-hidden
+                                >
+                                  …
+                                </span>
+                              ) : (
+                                <button
+                                  type="button"
+                                  key={item}
+                                  onClick={() => handlePageChange(item)}
+                                  aria-current={currentPage === item ? 'page' : undefined}
+                                  className={`w-10 h-10 rounded-lg flex items-center justify-center text-sm font-bold transition-all ${
+                                    currentPage === item
+                                      ? 'bg-brand-dark text-white shadow-md'
+                                      : 'text-gray-600 hover:bg-gray-100'
+                                  }`}
+                                >
+                                  {item}
+                                </button>
+                              )
+                            )}
                         </div>
 
                         <button 
+                            type="button"
                             onClick={() => handlePageChange(currentPage + 1)}
                             disabled={currentPage === totalPages}
+                            aria-label="Next page"
                             className="p-2 rounded-lg border border-gray-200 text-gray-600 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
                         >
                             <ChevronRight className="w-5 h-5" />
