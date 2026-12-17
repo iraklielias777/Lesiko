@@ -401,13 +401,16 @@ export const CheckoutPage = () => {
         if (!flittRootRef.current || cancelled) return;
 
         flittRootRef.current.innerHTML = '';
+        const confirmationPath = `/order-confirmation?order=${encodeURIComponent(tokenResult.orderId)}&token=${encodeURIComponent(tokenResult.publicToken)}`;
         PaymentService.mountCheckout(
           '#flitt-checkout',
           tokenResult.token,
           { storeName: settings.storeName, siteUrl: settings.siteUrl },
           {
-            onSuccess: () => navigate(`/order-confirmation?order=${tokenResult.orderId}`),
-            onError: () => navigate(`/order-confirmation?order=${tokenResult.orderId}`),
+            // Both paths land on confirmation and poll — Flitt sometimes fires
+            // "error" even when the server callback later marks the order paid.
+            onSuccess: () => navigate(confirmationPath),
+            onError: () => navigate(confirmationPath),
           },
         );
         mountedTokenRef.current = tokenResult.token;

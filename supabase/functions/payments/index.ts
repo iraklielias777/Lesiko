@@ -372,7 +372,7 @@ const createToken = async (req: Request): Promise<Response> => {
 
   const { data: order, error } = await admin
     .from('orders')
-    .select('id, order_number, customer_email, payment_status, total, flitt_order_id')
+    .select('id, order_number, customer_email, payment_status, total, flitt_order_id, public_token')
     .eq('id', orderId)
     .maybeSingle();
 
@@ -390,6 +390,10 @@ const createToken = async (req: Request): Promise<Response> => {
     return json({
       error: 'SITE_URL is not configured. Set the edge secret or Admin → SEO site address.',
     }, 503);
+  }
+  const publicToken = String(order.public_token || '').trim();
+  if (!publicToken) {
+    return json({ error: 'Order is missing its access token' }, 500);
   }
 
   let priced: {
@@ -442,7 +446,9 @@ const createToken = async (req: Request): Promise<Response> => {
     order_desc: `LesiKo order ${order.order_number}`,
     amount,
     currency,
-    response_url: `${siteUrl}/order-confirmation?order=${order.id}`,
+    // Token in the return URL so confirmation still works after Flitt's full-page
+    // redirect when sessionStorage is empty (in-app browsers, wiped storage).
+    response_url: `${siteUrl}/order-confirmation?order=${order.id}&token=${encodeURIComponent(publicToken)}`,
     server_callback_url: `${SUPABASE_URL}/functions/v1/payments/callback`,
     sender_email: order.customer_email,
     lang,

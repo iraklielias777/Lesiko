@@ -56,11 +56,24 @@ export const OrderConfirmationPage = () => {
     params.get('order') ||
     sessionStorage.getItem(PaymentService.PENDING_ORDER_KEY) ||
     '';
-  const publicToken = PaymentService.getPendingPublicToken() || '';
+  // Prefer the URL token Flitt returns with response_url; fall back to the
+  // checkout session. Without either, a paid order looks like a failed one.
+  const urlToken = (params.get('token') || '').trim();
+  const publicToken = urlToken || PaymentService.getPendingPublicToken() || '';
 
   const [order, setOrder] = useState<Order | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [polling, setPolling] = useState(true);
+
+  useEffect(() => {
+    if (orderId && urlToken) {
+      PaymentService.rememberPendingCheckout(
+        orderId,
+        sessionStorage.getItem(PaymentService.PENDING_FINGERPRINT_KEY) || `return:${orderId}`,
+        urlToken,
+      );
+    }
+  }, [orderId, urlToken]);
 
   useEffect(() => {
     if (!orderId || !publicToken) {
@@ -132,7 +145,10 @@ export const OrderConfirmationPage = () => {
         <div className="text-center max-w-md">
           <h1 className="font-heading text-2xl font-bold mb-3">{t('checkout.noOrder')}</h1>
           <p className="text-gray-500 mb-6">{t('checkout.noOrderHint')}</p>
-          <Link to="/products"><Button>{t('checkout.continueShopping')}</Button></Link>
+          <div className="flex justify-center gap-3 flex-wrap">
+            <Link to="/products"><Button variant="outline">{t('checkout.continueShopping')}</Button></Link>
+            <Link to="/track-order"><Button>{t('checkout.trackOrder')}</Button></Link>
+          </div>
         </div>
       </div>
     );
