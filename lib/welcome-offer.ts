@@ -2,6 +2,7 @@
 const VERSION = '2';
 const DISMISSED_KEY = 'lesiko-welcome-offer-dismissed';
 const SESSION_KEY = 'lesiko-welcome-offer-seen';
+const NUDGE_KEY = 'lesiko-welcome-offer-nudge';
 const SNOOZE_MS = 7 * 24 * 60 * 60 * 1000;
 
 type Dismissal = { version: string; at: number; completed?: boolean };
@@ -15,6 +16,7 @@ const readDismissal = (): Dismissal | null => {
   }
 };
 
+/** Auto-popup once per session unless the guest finished or is still in a snooze. */
 export const welcomeOfferMayShow = (): boolean => {
   try {
     if (sessionStorage.getItem(SESSION_KEY) === VERSION) return false;
@@ -34,9 +36,25 @@ export const markWelcomeOfferSeen = (): void => {
 export const snoozeWelcomeOffer = (): void => {
   try {
     localStorage.setItem(DISMISSED_KEY, JSON.stringify({ version: VERSION, at: Date.now() }));
+    sessionStorage.setItem(NUDGE_KEY, VERSION);
   } catch {
     /* ignore */
   }
+};
+
+/** After dismiss, keep a compact reopen chip until they claim or leave. */
+export const welcomeOfferNudgeMayShow = (): boolean => {
+  try {
+    if (sessionStorage.getItem(NUDGE_KEY) !== VERSION) return false;
+  } catch {
+    return false;
+  }
+  const dismissed = readDismissal();
+  return Boolean(dismissed) && !dismissed?.completed;
+};
+
+export const clearWelcomeOfferNudge = (): void => {
+  try { sessionStorage.removeItem(NUDGE_KEY); } catch { /* ignore */ }
 };
 
 export const completeWelcomeOffer = (): void => {
@@ -46,6 +64,7 @@ export const completeWelcomeOffer = (): void => {
       JSON.stringify({ version: VERSION, at: Date.now(), completed: true }),
     );
     sessionStorage.setItem(SESSION_KEY, VERSION);
+    sessionStorage.removeItem(NUDGE_KEY);
   } catch {
     /* ignore */
   }

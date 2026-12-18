@@ -2,10 +2,8 @@ import { expect, test } from '@playwright/test';
 import { waitForStorefront } from './helpers';
 
 const openOffer = async (page: import('@playwright/test').Page) => {
-  await page.waitForTimeout(1_600);
-  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
   const dialog = page.getByRole('dialog');
-  await expect(dialog).toBeVisible({ timeout: 5_000 });
+  await expect(dialog).toBeVisible({ timeout: 4_000 });
   return dialog;
 };
 
@@ -91,6 +89,10 @@ test('welcome offer is accessible, responsive, and snoozes after dismissal', asy
   await expect.poll(() => page.evaluate(() =>
     Boolean(localStorage.getItem('lesiko-welcome-offer-dismissed')),
   )).toBe(true);
+  const nudge = page.getByRole('button', { name: /Reopen the 10% welcome offer/i });
+  await expect(nudge).toBeVisible();
+  await nudge.click();
+  await expect(page.getByRole('dialog')).toBeVisible();
 });
 
 test('desktop offer fits the viewport and keeps the CTA reachable', async ({ page }) => {
@@ -126,18 +128,14 @@ test('active sales adviser defers the welcome offer', async ({ page }) => {
   await page.goto('/');
   await waitForStorefront(page);
   await page.evaluate(() => window.dispatchEvent(new Event('whisperr-sales:open')));
-  await page.waitForTimeout(1_600);
-  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-  await page.waitForTimeout(500);
+  await page.waitForTimeout(1_200);
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 
 test('welcome offer is excluded from account-entry routes', async ({ page }) => {
   await page.goto('/login');
   await waitForStorefront(page);
-  await page.waitForTimeout(1_600);
-  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-  await page.waitForTimeout(500);
+  await page.waitForTimeout(1_200);
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 

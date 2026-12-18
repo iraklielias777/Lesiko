@@ -293,7 +293,9 @@ export const resources = {
         legal: "By creating an account, you agree to our <terms>Terms</terms> and acknowledge our <privacy>Privacy Policy</privacy>.",
         successTitle: "Your 10% is ready.",
         successBody: "You are signed in. We will apply 10% on your first order. You can stop marketing emails or SMS anytime.",
-        startShopping: "Start shopping"
+        startShopping: "Start shopping",
+        nudge: "Still want 10% off?",
+        nudgeAria: "Reopen the 10% welcome offer"
       },
       account: {
         profileUpdated: "Profile updated",
@@ -851,7 +853,9 @@ export const resources = {
         legal: "ანგარიშის შექმნით ეთანხმებით ჩვენს <terms>პირობებს</terms> და ადასტურებთ, რომ გაეცანით <privacy>კონფიდენციალურობის პოლიტიკას</privacy>.",
         successTitle: "თქვენი 10% მზადაა.",
         successBody: "თქვენ შესული ხართ. პირველ შეკვეთაზე 10%-ს ავტომატურად დავრიცხავთ. მარკეტინგის გაჩერება ნებისმიერ დროს შეგიძლიათ.",
-        startShopping: "შოპინგის დაწყება"
+        startShopping: "შოპინგის დაწყება",
+        nudge: "ჯერ კიდევ გინდათ 10%?",
+        nudgeAria: "გახსენით 10%-იანი მისასალმებელი შეთავაზება"
       },
       account: {
         profileUpdated: "პროფილი განახლდა",

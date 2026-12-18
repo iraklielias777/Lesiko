@@ -10,6 +10,7 @@ import { track } from '../../lib/analytics';
 import { WhisperrEvents } from '../../whisperr-events';
 import { useWhisperr } from '@whisperr/react';
 import { identifyShopper } from '../../lib/whisperr-identity';
+import { identifyRecall } from '../../lib/recall';
 
 interface Props {
   onComplete: () => void;
@@ -72,6 +73,8 @@ export const WelcomeOfferRegisterForm: React.FC<Props> = ({ onComplete }) => {
       }
       if (result.hasSession) {
         login(result.user);
+        // Recall needs a session JWT; identify as soon as the account is live.
+        void identifyRecall();
         WhisperrEvents.accountCreated({
           accountCreationDate: result.user.createdAt ?? null,
           skinType: result.user.skinType ?? null,

@@ -11,6 +11,7 @@ import { useTranslation } from 'react-i18next';
 import { SEO } from '../components/seo/SEO';
 import { usePageSeo } from '../lib/use-seo';
 import { identifyShopper } from '../lib/whisperr-identity';
+import { identifyRecall } from '../lib/recall';
 import { WhisperrEvents } from '../whisperr-events';
 
 export const LoginPage = () => {
@@ -38,6 +39,7 @@ export const LoginPage = () => {
           firstName: user.firstName,
           lastName: user.lastName,
         });
+        void identifyRecall();
       }
       WhisperrEvents.customerSignedIn({
         accountRole: user.role ?? null,

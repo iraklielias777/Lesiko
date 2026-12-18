@@ -12,6 +12,7 @@ import { usePageSeo } from '../lib/use-seo';
 import { WhisperrEvents } from '../whisperr-events';
 import { useWhisperr } from '@whisperr/react';
 import { identifyShopper } from '../lib/whisperr-identity';
+import { identifyRecall } from '../lib/recall';
 import { completeWelcomeOffer } from '../lib/welcome-offer';
 
 export const RegisterPage = () => {
@@ -32,6 +33,7 @@ export const RegisterPage = () => {
   const [error, setError] = useState('');
   const [needsConfirm, setNeedsConfirm] = useState(false);
   const [claimWelcomeOffer, setClaimWelcomeOffer] = useState(false);
+  const [marketingOptIn, setMarketingOptIn] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -53,13 +55,15 @@ export const RegisterPage = () => {
 
     try {
       const wantOffer = claimWelcomeOffer;
+      // Welcome 10% already includes marketing consent; otherwise use the tick.
+      const wantMarketing = wantOffer || marketingOptIn;
       const { user, hasSession, isNewAccount } = await AuthService.register({
         firstName: formData.firstName,
         lastName: formData.lastName,
         email: formData.email,
         phone: formData.phone.trim() || undefined,
         password: formData.password,
-        marketingEmailOptIn: wantOffer,
+        marketingEmailOptIn: wantMarketing,
         marketingSmsOptIn: wantOffer,
       });
       if (isNewAccount) {
@@ -67,7 +71,7 @@ export const RegisterPage = () => {
           email: user.email || formData.email,
           firstName: formData.firstName,
           lastName: formData.lastName,
-          emailOptedIn: wantOffer,
+          emailOptedIn: wantMarketing,
         });
       }
       if (!hasSession) {
@@ -80,6 +84,7 @@ export const RegisterPage = () => {
         return;
       }
       login(user);
+      void identifyRecall();
       WhisperrEvents.accountCreated({
         accountCreationDate: user.createdAt ?? null,
         skinType: user.skinType ?? null,
@@ -190,14 +195,29 @@ export const RegisterPage = () => {
                 required
               />
 
-              <div className="space-y-2 rounded-md border border-gray-100 bg-gray-50 p-4">
+              <div className="space-y-3 rounded-md border border-gray-100 bg-gray-50 p-4">
+                <label className="flex items-start gap-2 text-sm leading-snug text-gray-800 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    name="marketingOptIn"
+                    className="mt-0.5 h-4 w-4 shrink-0 rounded border-gray-300 text-brand-green focus:ring-brand-green"
+                    checked={claimWelcomeOffer || marketingOptIn}
+                    disabled={claimWelcomeOffer}
+                    onChange={(e) => setMarketingOptIn(e.target.checked)}
+                  />
+                  <span>{t('auth.marketingEmailOptIn')}</span>
+                </label>
                 <label className="flex items-start gap-2 text-sm leading-snug text-gray-800 cursor-pointer">
                   <input
                     type="checkbox"
                     name="claimWelcomeOffer"
                     className="mt-0.5 h-4 w-4 shrink-0 rounded border-gray-300 text-brand-green focus:ring-brand-green"
                     checked={claimWelcomeOffer}
-                    onChange={(e) => setClaimWelcomeOffer(e.target.checked)}
+                    onChange={(e) => {
+                      const on = e.target.checked;
+                      setClaimWelcomeOffer(on);
+                      if (on) setMarketingOptIn(true);
+                    }}
                   />
                   <span>{t('auth.welcomeOfferClaim')}</span>
                 </label>
