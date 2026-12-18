@@ -4,7 +4,9 @@ Everything that has to happen once the production domain exists, in the order
 it has to happen. Each step is a few minutes; the whole list is one sitting.
 
 The store's address is `https://www.lesiko.ge` (`ORIGIN` below). The apex
-`lesiko.ge` must also be attached on Vercel so it redirects to `www`.
+`lesiko.ge` must also be attached on Vercel. Shoppers are redirected to `www`
+via `vercel.json`, except `/.well-known/*` (Apple Pay domain verification
+requires a bare 200 on the apex URL Flitt registers).
 
 ## Current operating mode (Flitt on, flat shipping, courier booked by hand)
 
@@ -126,16 +128,23 @@ test-mode purchase has been seen end to end on the dashboard.
 Card and Google Pay can succeed without this. Apple Pay cannot: the sheet may
 open, then nothing charges and the shopper is not redirected.
 
+Apple refuses redirects on the verification URL. Flitt’s file is issued for
+`lesiko.ge`, so `https://lesiko.ge/.well-known/…` must return **200** with the
+file body — not a 308 to `www`.
+
 1. Ask Flitt for `apple-developer-merchantid-domain-association` (or `.txt`) for
-   `www.lesiko.ge`.
+   `lesiko.ge` (or `www.lesiko.ge` if that is the domain they register with Apple).
 2. Put the file at
-   `public/.well-known/apple-developer-merchantid-domain-association` (no
-   extension is preferred) and deploy. It must return **plain text**, not the
-   SPA HTML. Confirm with:
-   `curl -sI https://www.lesiko.ge/.well-known/apple-developer-merchantid-domain-association`
+   `public/.well-known/apple-developer-merchantid-domain-association.txt`
+   (and the same name without `.txt`) and deploy.
+3. **Vercel → Project → Settings → Domains:** `lesiko.ge` must be attached
+   **without** “Redirect to www”. Shopper redirects apex → www are handled in
+   `vercel.json` and skip `/.well-known/*` so Apple can fetch the file.
+4. Confirm with (must be **200**, not 301/308):
+   `curl -sI --max-redirs 0 https://lesiko.ge/.well-known/apple-developer-merchantid-domain-association.txt`
    — `content-type` must not be `text/html`.
-3. Tell Flitt the file is live so they activate the domain with Apple.
-4. Retest Apple Pay on Safari (iPhone or Mac). Expect: Flitt callback → order
+5. Tell Flitt the file is live so they activate the domain with Apple.
+6. Retest Apple Pay on Safari (iPhone or Mac). Expect: Flitt callback → order
    `paid` → thank-you page.
 
 ## 5. Every variable and secret, in one place

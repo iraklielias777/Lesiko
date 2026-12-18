@@ -23,6 +23,19 @@
       ]
     },
     {
+      "source": "/.well-known/apple-developer-merchantid-domain-association",
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "text/plain; charset=utf-8"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=300"
+        }
+      ]
+    },
+    {
       "source": "/(.*)",
       "headers": [
         {
@@ -66,6 +79,28 @@
         {
           "type": "host",
           "value": "lesiko.vercel.app"
+        }
+      ],
+      "destination": "https://www.lesiko.ge/:path*",
+      "permanent": true
+    },
+    {
+      "source": "/",
+      "has": [
+        {
+          "type": "host",
+          "value": "lesiko.ge"
+        }
+      ],
+      "destination": "https://www.lesiko.ge/",
+      "permanent": true
+    },
+    {
+      "source": "/:path((?!\\.well-known(?:/|$).*).*)",
+      "has": [
+        {
+          "type": "host",
+          "value": "lesiko.ge"
         }
       ],
       "destination": "https://www.lesiko.ge/:path*",
