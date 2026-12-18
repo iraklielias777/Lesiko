@@ -40,10 +40,10 @@ places, deploy `payments`, and confirm Admin shows **Book via API**.
 
 ## 1. Vercel
 
-1. Settings → Domains: `www.lesiko.ge` is attached. Add the apex `lesiko.ge`
-   too (an `A` record to `76.76.21.21` at the registrar) and set it to
-   redirect to `www.lesiko.ge`, so a shopper typing the bare name lands on the
-   store and not on the registrar's page.
+1. Settings → Domains: `www.lesiko.ge` and apex `lesiko.ge` are both attached
+   (apex `A` to `76.76.21.21` at the registrar). Do **not** enable the Domains
+   UI “Redirect to www” on the apex — that 308 breaks Apple Pay verification.
+   Apex → www for shoppers lives in `vercel.json` and skips `/.well-known/*`.
 3. Settings → General: confirm the project is on a plan that allows commercial
    use. Hobby does not.
 4. Environment variables: `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`,
