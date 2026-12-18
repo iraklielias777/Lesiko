@@ -258,11 +258,23 @@ export const CheckoutPage = () => {
     mountedTokenRef.current = null;
     if (isAuthenticated && user) {
       if (user.role !== 'admin') {
-        identifyShopper(whisperr, user.id, { ...address, email: user.email, emailOptedIn: marketingOptIn });
+        // Prefer the account email; fall back to the checkout field so Whisperr
+        // always gets an address at this step (Email permission: Yes).
+        identifyShopper(whisperr, user.id, {
+          firstName: address.firstName,
+          lastName: address.lastName,
+          email: user.email || address.email,
+          emailOptedIn: marketingOptIn,
+        });
         if (marketingOptIn) void AuthService.recordMarketingOptIn();
       }
     } else {
-      void identifyGuest(whisperr, { ...address, emailOptedIn: marketingOptIn });
+      void identifyGuest(whisperr, {
+        firstName: address.firstName,
+        lastName: address.lastName,
+        email: address.email,
+        emailOptedIn: marketingOptIn,
+      });
     }
     setStep('payment');
     window.scrollTo(0, 0);

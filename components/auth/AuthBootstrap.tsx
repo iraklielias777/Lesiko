@@ -25,7 +25,13 @@ export const AuthBootstrap = () => {
   const identifyUser = useCallback((user: User) => {
     if (user.role === 'admin') return;
     identifiedAccount.current = user.id;
-    identifyShopper(whisperr, user.id, user);
+    // Always pass email explicitly — session restore is one of the three
+    // required identify moments (with signup and login).
+    identifyShopper(whisperr, user.id, {
+      email: user.email,
+      firstName: user.firstName,
+      lastName: user.lastName,
+    });
   }, [whisperr]);
 
   // Only a real sign-out of an identified shopper forgets them, once. Supabase

@@ -1,6 +1,7 @@
 
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { useWhisperr } from '@whisperr/react';
 import { AuthService } from '../services/auth-service';
 import { useAuthStore } from '../store/auth-store';
 import { Button } from '../components/ui/Button';
@@ -9,12 +10,14 @@ import { ArrowLeft } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { SEO } from '../components/seo/SEO';
 import { usePageSeo } from '../lib/use-seo';
+import { identifyShopper } from '../lib/whisperr-identity';
 import { WhisperrEvents } from '../whisperr-events';
 
 export const LoginPage = () => {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const login = useAuthStore((state) => state.login);
+  const whisperr = useWhisperr();
   const seo = usePageSeo('login', { title: t('auth.signIn') });
   const [formData, setFormData] = useState({ email: '', password: '' });
   const [isLoading, setIsLoading] = useState(false);
@@ -28,6 +31,14 @@ export const LoginPage = () => {
     try {
       const user = await AuthService.login(formData.email, formData.password);
       login(user);
+      // Identify with email before the signed-in event so messages can reach them.
+      if (user.role !== 'admin') {
+        identifyShopper(whisperr, user.id, {
+          email: user.email || formData.email,
+          firstName: user.firstName,
+          lastName: user.lastName,
+        });
+      }
       WhisperrEvents.customerSignedIn({
         accountRole: user.role ?? null,
         accountCreationDate: user.createdAt ?? null,
