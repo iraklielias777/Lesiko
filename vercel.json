@@ -10,6 +10,19 @@
       ]
     },
     {
+      "source": "/.well-known/apple-developer-merchantid-domain-association.txt",
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "text/plain; charset=utf-8"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=300"
+        }
+      ]
+    },
+    {
       "source": "/(.*)",
       "headers": [
         {
@@ -91,7 +104,7 @@
       "destination": "/api/seo?doc=render&path=/"
     },
     {
-      "source": "/:path((?!assets/|api/).*)",
+      "source": "/:path((?!assets/|api/|\\.well-known/).*)",
       "has": [
         {
           "type": "header",
